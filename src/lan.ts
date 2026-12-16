@@ -230,13 +230,13 @@ export function createLan(
 
     connection.addEventListener('ready', event => {
       const ready = JSON.parse(event.data) as {
-        id: string; accountId: string; token: string; x: number; z: number; color: number;
+        id: string; accountId: string; owner?: boolean; token: string; x: number; z: number; color: number;
         sessionFeatures?: boolean; worldTime?: number; moderation?: boolean; spawnCars?: boolean;
       };
       token = ready.token;
       accountId = ready.accountId;
       shop.setConnected(true);
-      settings.setConnected(true, ready.moderation);
+      settings.setConnected(true, ready.moderation, ready.owner === true);
       playerId = ready.id;
       phone.setConnected(ready.id);emotes.clear();
       vehicleRoster.setSelf(ready.id,name);

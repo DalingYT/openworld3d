@@ -4,6 +4,10 @@ Novedades de OpenWorld3D para jugadores, de la más reciente a la más antigua.
 
 ## 2026-12-16
 
+### Administración de cuentas
+- El propietario tiene acceso permanente al panel de administrador mediante su ID de cuenta.
+- El panel permite restablecer contraseñas por ID y cierra las sesiones de la cuenta afectada.
+
 ### Cuentas
 - Pantalla inicial con **Iniciar sesión** y **Crear cuenta**.
 - Usuarios únicos con ID `OW-…` y contraseña almacenada como hash con sal.

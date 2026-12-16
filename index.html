@@ -159,6 +159,20 @@
         <p id="admin-command-help"><code>/kick</code> o <code>/rename nuevo apodo</code></p>
         <button type="submit">Ejecutar</button>
       </form>
+      <section id="owner-password-reset" hidden aria-labelledby="owner-password-title">
+        <h3 id="owner-password-title">Restablecer contraseña</h3>
+        <p>Solo el propietario puede usar esta opción. La cuenta seleccionada cerrará sus sesiones actuales.</p>
+        <form id="owner-password-form" autocomplete="off">
+          <label for="owner-target-id">ID de cuenta</label>
+          <input id="owner-target-id" name="accountId" placeholder="OW-XXXXXXXXXXXX" pattern="OW-[A-Fa-f0-9]{12}" maxlength="15" required />
+          <label for="owner-new-password">Nueva contraseña</label>
+          <input id="owner-new-password" name="newPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required />
+          <label for="owner-confirm-password">Confirmar contraseña</label>
+          <input id="owner-confirm-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required />
+          <button type="submit">Restablecer</button>
+        </form>
+        <p id="owner-password-status" role="status"></p>
+      </section>
       <p id="moderation-status" role="status"></p>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

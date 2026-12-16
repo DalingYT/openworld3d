@@ -12,6 +12,8 @@ Al abrir el juego, elige **Iniciar sesión** o **Crear cuenta**. Los usuarios ti
 
 El servidor guarda las cuentas en `server/data/accounts.json` de forma predeterminada. Para mover ese archivo fuera de la carpeta del proyecto, define `ACCOUNT_STORE_PATH` con la ruta deseada antes de iniciar Node. En alojamientos con disco efímero, configura un volumen persistente y apunta `ACCOUNT_STORE_PATH` a ese volumen; sin él, las cuentas pueden perderse al reiniciar o volver a desplegar el servicio.
 
+La cuenta propietaria se identifica mediante `OWNER_ACCOUNT_ID` (valor predeterminado de esta instalación: `OW-4CC763A36390`). En el juego, el propietario tiene acceso al panel de administrador y puede restablecer contraseñas mediante el ID de cuenta `OW-…`; el servidor invalida las sesiones de la cuenta restablecida.
+
 - **En PC**, usa `WASD` para moverte, `Shift` para correr y `Espacio` para saltar. Pulsa `T` para cambiar de cámara y `C` para abrir el chat.
 - **En móvil**, usa el joystick para moverte y arrastra el escenario para mirar. Toca los botones en pantalla para correr, saltar o cambiar de cámara.
 - Pulsa **Sacar carro**, acércate y usa `E` o **Subir al carro**. Maneja con `W` para acelerar, `S` para reversa y `A`/`D` para girar. En móvil, usa los dos ejes del joystick.

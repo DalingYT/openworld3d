@@ -15,7 +15,7 @@ const codeFormat = /^[0-9]{8}$/;
 const ADMIN_WINDOW = 60_000;
 const scrypt = promisify(scryptCallback);
 
-export function createRoom({ adminCode = process.env.ADMIN_CODE, accountStore = process.env.ACCOUNT_STORE_PATH || 'server/data/accounts.json' } = {}) {
+export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId = process.env.OWNER_ACCOUNT_ID || 'OW-4CC763A36390', accountStore = process.env.ACCOUNT_STORE_PATH || 'server/data/accounts.json' } = {}) {
   const players = new Map();
   const chatModeration = createChatModeration();
   const slots = new Set();
@@ -229,7 +229,8 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, accountStore = 
     const usedColors = new Set([...players.values()].map(player => player.color));
     const freeColors = colors.filter(color => !usedColors.has(color));
     const color = freeColors[randomInt(freeColors.length)];
-    players.set(token, { id, accountId: account.id, clientId, name, color, response, slot, state: null, car: null, hat: null });
+    const owner = account.id === ownerAccountId;
+    players.set(token, { id, accountId: account.id, clientId, name, color, admin: owner, response, slot, state: null, car: null, hat: null });
     features.start(players.get(token));
     activities.start(players.get(token));
     response.on('close', () => disconnect(token, slot));
@@ -239,7 +240,7 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, accountStore = 
       'Cache-Control': 'no-cache, no-transform',
       'X-Accel-Buffering': 'no'
     });
-    send(response, 'ready', { id, accountId: account.id, token, color, sessionFeatures: true, freeChat: false, moderation: true, spawnCars: true, worldTime: Date.now() - startTime,
+    send(response, 'ready', { id, accountId: account.id, owner, token, color, sessionFeatures: true, freeChat: owner, moderation: true, spawnCars: true, worldTime: Date.now() - startTime,
       x: [0, 3, -3, 6][slot % 4], z: -35 - Math.floor(slot / 4) * 3 });
     send(response, 'cars', [...cars.values()]);
     activities.sync(players.get(token));activities.football.broadcast();
@@ -476,8 +477,36 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, accountStore = 
     response.writeHead(204).end();
   }
 
+  const resetAccountPassword = async (player, data, response) => {
+    if (player.accountId !== ownerAccountId) return response.writeHead(403).end();
+    const accountId = typeof data.accountId === 'string' ? data.accountId.trim().toUpperCase() : '';
+    const password = typeof data.newPassword === 'string' ? data.newPassword : '';
+    if (!/^OW-[A-F0-9]{12}$/.test(accountId) || password.length < 8 || password.length > 128) return response.writeHead(400).end();
+    const target = [...accounts.values()].find(account => account.id === accountId);
+    if (!target) return response.writeHead(404).end();
+    const previous = { salt: target.salt, hash: target.hash };
+    try {
+      target.salt = randomBytes(16).toString('hex');
+      target.hash = (await scrypt(password, target.salt, 64)).toString('hex');
+      persistAccounts();
+    }
+    catch (error) {
+      Object.assign(target, previous);
+      console.error('Could not reset account password:', error.message);
+      return response.writeHead(503).end();
+    }
+    response.writeHead(204).end();
+    for (const [sessionToken, id] of accountSessions) if (id === target.id) accountSessions.delete(sessionToken);
+    for (const [playerToken, active] of [...players]) if (active.accountId === target.id) {
+      send(active.response, 'kicked', { reason: 'La contraseña de esta cuenta se restableció. Inicia sesión de nuevo.' });
+      active.response.end();
+      disconnect(playerToken, active.slot);
+    }
+  };
+
   const admin = withPlayer((player, data, response) => {
     response.setHeader('Cache-Control', 'no-store');
+    if (data.action === 'reset_password') { void resetAccountPassword(player, data, response); return; }
     if (data.action !== undefined) return moderate(player, data, response);
     const { code } = data;
     if (!secret) return response.writeHead(503).end();

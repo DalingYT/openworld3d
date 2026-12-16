@@ -1,7 +1,7 @@
 import './settings.css';
 
 type Player = { id: string; name: string; freeChat?: boolean };
-type AdminRequest = {action:'tp'|'bring';targetId:string} | { code: string } | {action:'announce';text:string} | {action:'noclip'|'clip'|'groundcar'|'freecar'|'waterproof'|'waternormal'|'reloadall';targetId?:string} | { action: 'kick' | 'rename' | 'chat_allow' | 'chat_block' | 'fly' | 'unfly'; targetId: string; name?: string };
+type AdminRequest = {action:'tp'|'bring';targetId:string} | { code: string } | {action:'announce';text:string} | {action:'reset_password';accountId:string;newPassword:string} | {action:'noclip'|'clip'|'groundcar'|'freecar'|'waterproof'|'waternormal'|'reloadall';targetId?:string} | { action: 'kick' | 'rename' | 'chat_allow' | 'chat_block' | 'fly' | 'unfly'; targetId: string; name?: string };
 
 export function createSettings(sendRequest: (data: AdminRequest) => Promise<number>) {
   const trigger = document.querySelector<HTMLButtonElement>('#game-settings')!;
@@ -50,6 +50,12 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
   command.maxLength = 176;
   commands.querySelector('label')!.textContent = 'Comando de administrador';
   const resultStatus = adminPanel.querySelector<HTMLElement>('#moderation-status')!;
+  const ownerReset = adminPanel.querySelector<HTMLElement>('#owner-password-reset')!;
+  const ownerForm = adminPanel.querySelector<HTMLFormElement>('#owner-password-form')!;
+  const ownerIdInput = ownerForm.querySelector<HTMLInputElement>('#owner-target-id')!;
+  const ownerPasswordInput = ownerForm.querySelector<HTMLInputElement>('#owner-new-password')!;
+  const ownerConfirmInput = ownerForm.querySelector<HTMLInputElement>('#owner-confirm-password')!;
+  const ownerStatus = adminPanel.querySelector<HTMLElement>('#owner-password-status')!;
   const select = moderation.querySelector<HTMLSelectElement>('select')!;
   select.multiple=true;select.size=5;
   select.setAttribute('aria-label','Jugadores seleccionados; permite varios');
@@ -58,18 +64,43 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
     return chosen.includes('all') ? ['me',...players.map(p=>p.id)] : chosen.length?chosen:['me'];
   }
   async function request(data:AdminRequest, targets?:string[]) {
-    if(!('action' in data) || data.action==='announce')return sendRequest(data);
+    if(!('action' in data) || data.action==='announce' || data.action==='reset_password')return sendRequest(data);
     const ids=targets ?? ('targetId' in data && data.targetId ? [data.targetId] : selectedTargets());
     let result=204;
     for(const id of ids){if(id==='me' && ['kick','rename','chat_allow','chat_block','tp'].includes(data.action))continue;const status=await sendRequest({...data,targetId:id});if(status!==204)result=status;}
     return result;
   }
 
+  ownerForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!isOwner) return;
+    const accountId = ownerIdInput.value.trim().toUpperCase();
+    const newPassword = ownerPasswordInput.value;
+    if (newPassword !== ownerConfirmInput.value) { ownerStatus.textContent = 'Las contraseñas no coinciden.'; ownerConfirmInput.focus(); return; }
+    const submitButton = ownerForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    submitButton.disabled = true;
+    ownerStatus.textContent = 'Restableciendo contraseña…';
+    try {
+      const result = await sendRequest({ action: 'reset_password', accountId, newPassword });
+      if (result === 204) {
+        ownerForm.reset();
+        ownerStatus.textContent = 'Contraseña restablecida. La cuenta tendrá que iniciar sesión de nuevo.';
+      } else {
+        ownerStatus.textContent = result === 403 ? 'Tu cuenta no tiene permiso para esta acción.'
+          : result === 404 ? 'No existe una cuenta con ese ID.'
+            : result === 400 ? 'Revisa el ID y usa una contraseña de 8 a 128 caracteres.'
+              : 'No se pudo guardar el cambio. Comprueba el almacenamiento del servidor.';
+      }
+    } catch { ownerStatus.textContent = 'No se pudo conectar con el servidor.'; }
+    finally { submitButton.disabled = false; }
+  });
+
   const nickname = moderation.querySelector<HTMLInputElement>('input')!;
   const kick = moderation.querySelector<HTMLButtonElement>('#admin-kick')!;
   let players: Player[] = [];
   let busy = false;
   let canModerate = false;
+  let isOwner = false;
   let playerList = '';
   let session = 0;
 
@@ -212,7 +243,8 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
 
     if (result === 204) {
       form.hidden = true;
-      adminTrigger.hidden = !canModerate;
+      adminTrigger.hidden = !canModerate && !isOwner;
+      ownerReset.hidden = !isOwner;
       updatePlayers();
       status.textContent = 'Sesión de administrador activa.';
       return;
@@ -229,19 +261,23 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
       players = value;
       updatePlayers();
     },
-    setConnected(connected: boolean, moderationAvailable = false) {
+    setConnected(connected: boolean, moderationAvailable = false, ownerAvailable = false) {
       session++;
       canModerate = moderationAvailable;
+      isOwner = connected && ownerAvailable;
       trigger.hidden = !connected;
-      adminTrigger.hidden = true;
+      adminTrigger.hidden = !isOwner;
+      ownerReset.hidden = !isOwner;
       dialog.close();
       adminPanel.close();
       admin.open = false;
       form.reset();
-      form.hidden = false;
+      form.hidden = isOwner;
       moderation.reset();
       commands.reset();
       resultStatus.textContent = '';
+      ownerForm.reset();
+      ownerStatus.textContent = '';
       playerList = '';
       busy = false;
       submit.disabled = false;
