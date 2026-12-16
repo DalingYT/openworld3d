@@ -94,7 +94,6 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
   const kick = moderation.querySelector<HTMLButtonElement>('#admin-kick')!;
   let players: Player[] = [];
   let busy = false;
-  let canModerate = false;
   let isOwner = false;
   let playerList = '';
   let session = 0;
@@ -228,7 +227,6 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
     },
     setConnected(connected: boolean, moderationAvailable = false, ownerAvailable = false) {
       session++;
-      canModerate = moderationAvailable;
       isOwner = connected && ownerAvailable;
       trigger.hidden = !connected;
       adminTrigger.hidden = !isOwner;
