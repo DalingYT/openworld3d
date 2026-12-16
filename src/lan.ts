@@ -269,7 +269,7 @@ export function createLan(
       token = ready.token;
       accountId = ready.accountId;
       shop.setConnected(true);
-      settings.setConnected(true, ready.moderation, ready.owner === true);
+      settings.setConnected(true, ready.owner === true);
       playerId = ready.id;
       phone.setConnected(ready.id);emotes.clear();
       vehicleRoster.setSelf(ready.id,name);

@@ -225,7 +225,7 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
       players = value;
       updatePlayers();
     },
-    setConnected(connected: boolean, moderationAvailable = false, ownerAvailable = false) {
+    setConnected(connected: boolean, ownerAvailable = false) {
       session++;
       isOwner = connected && ownerAvailable;
       trigger.hidden = !connected;
