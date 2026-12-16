@@ -2,7 +2,10 @@ import { createActivities } from './activities.mjs';
 import { filterChat } from './chat-filter.mjs';
 import { createChatModeration } from './chat-moderation.mjs';
 import { createSessionFeatures } from './session-features.mjs';
-import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomInt, randomUUID, randomBytes, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
+import { promisify } from 'node:util';
+import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import phrases from '../shared/phrases.json' with { type: 'json' };
 import { carSpaceFree, moveCar, coastParkedCars, releaseCar } from './car-physics.mjs';
 import hats from '../shared/hats.json' with { type: 'json' };
@@ -10,8 +13,9 @@ import hats from '../shared/hats.json' with { type: 'json' };
 import colors from '../shared/colors.json' with { type: 'json' };
 const codeFormat = /^[0-9]{8}$/;
 const ADMIN_WINDOW = 60_000;
+const scrypt = promisify(scryptCallback);
 
-export function createRoom({ adminCode = process.env.ADMIN_CODE } = {}) {
+export function createRoom({ adminCode = process.env.ADMIN_CODE, accountStore = process.env.ACCOUNT_STORE_PATH || 'server/data/accounts.json' } = {}) {
   const players = new Map();
   const chatModeration = createChatModeration();
   const slots = new Set();
@@ -23,6 +27,66 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE } = {}) {
   let lastAnnouncement = -Infinity;
   let lastPing = Date.now();
   const startTime = lastPing;
+  const accountFile = resolve(accountStore);
+  const accounts = new Map();
+  const accountSessions = new Map();
+  try {
+    const saved = JSON.parse(readFileSync(accountFile, 'utf8'));
+    for (const account of saved) if (account && typeof account.username === 'string' && typeof account.id === 'string') accounts.set(account.username.toLowerCase(), account);
+  } catch (error) { if (error.code !== 'ENOENT') console.error('Could not read account store:', error.message); }
+
+  function persistAccounts() {
+    mkdirSync(dirname(accountFile), { recursive: true });
+    const temporary = accountFile + '.tmp';
+    writeFileSync(temporary, JSON.stringify([...accounts.values()]), { mode: 0o600 });
+    renameSync(temporary, accountFile);
+  }
+  async function readAccountBody(request, response) {
+    if (request.method !== 'POST') { response.writeHead(405).end(); return null; }
+    if (!request.headers['content-type']?.startsWith('application/json')) { response.writeHead(415).end(); return null; }
+    let raw = '';
+    for await (const part of request) { raw += part; if (raw.length > 2048) { response.writeHead(413).end(); return null; } }
+    try { return JSON.parse(raw); } catch { response.writeHead(400).end(); return null; }
+  }
+  function accountResponse(response, account) {
+    const sessionToken = randomBytes(32).toString('hex');
+    accountSessions.set(sessionToken, account.id);
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      .end(JSON.stringify({ id: account.id, username: account.username, sessionToken }));
+  }
+  async function register(request, response) {
+    try {
+      const data = await readAccountBody(request, response); if (!data) return;
+      const username = typeof data.username === 'string' ? data.username.trim() : '';
+      const password = typeof data.password === 'string' ? data.password : '';
+      if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || filterChat(username) !== username || password.length < 8 || password.length > 128) {
+        response.writeHead(400).end(JSON.stringify({ error: 'Usa un usuario de 3 a 20 letras, números o guiones bajos y una contraseña de 8 a 128 caracteres.' })); return;
+      }
+      const key = username.toLowerCase();
+      if (accounts.has(key)) { response.writeHead(409).end(JSON.stringify({ error: 'Ese nombre de usuario ya está registrado.' })); return; }
+      const salt = randomBytes(16).toString('hex');
+      const hash = (await scrypt(password, salt, 64)).toString('hex');
+      let id;
+      do { id = 'OW-' + randomBytes(6).toString('hex').toUpperCase(); }
+      while ([...accounts.values()].some(existing => existing.id === id));
+      const account = { id, username, salt, hash };
+      accounts.set(key, account);
+      try { persistAccounts(); } catch (error) { accounts.delete(key); console.error('Could not save account:', error.message); response.writeHead(503).end(JSON.stringify({ error: 'No se pudo guardar la cuenta. Inténtalo más tarde.' })); return; }
+      accountResponse(response, account);
+    } catch (error) { console.error('Account registration failed:', error.message); if (!response.headersSent) response.writeHead(500).end(); }
+  }
+  async function login(request, response) {
+    try {
+      const data = await readAccountBody(request, response); if (!data) return;
+      const username = typeof data.username === 'string' ? data.username.trim() : '';
+      const password = typeof data.password === 'string' ? data.password : '';
+      const account = accounts.get(username.toLowerCase());
+      if (!account || password.length > 128) { response.writeHead(401).end(JSON.stringify({ error: 'Usuario o contraseña incorrectos.' })); return; }
+      const hash = await scrypt(password, account.salt, 64);
+      if (!timingSafeEqual(hash, Buffer.from(account.hash, 'hex'))) { response.writeHead(401).end(JSON.stringify({ error: 'Usuario o contraseña incorrectos.' })); return; }
+      accountResponse(response, account);
+    } catch (error) { console.error('Account login failed:', error.message); if (!response.headersSent) response.writeHead(500).end(); }
+  }
 
   function send(response, event, data) {
     if (response.writableLength > 64 * 1024) {
@@ -139,11 +203,14 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE } = {}) {
       return;
     }
     const url = new URL(request.url ?? '/', 'http://localhost');
+    const accountId = accountSessions.get(url.searchParams.get('accountSession') ?? '');
+    const account = accountId ? [...accounts.values()].find(item => item.id === accountId) : null;
+    if (!account) { response.writeHead(401).end(); return; }
     const rawClientId = url.searchParams.get('clientId') ?? '';
     const clientId = /^[a-zA-Z0-9-]{16,64}$/.test(rawClientId) ? rawClientId : 'ip:' + request.socket.remoteAddress;
     const until = chatModeration.bannedUntil(clientId);
     if (until) { response.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-store'}); send(response,'kicked',{until});response.end();return; }
-    const name = url.searchParams.get('name')?.trim().slice(0, 24);
+    const name = account.username;
     if (!name || /[\p{Cc}\p{Cf}]/u.test(name)) {
       response.writeHead(400).end();
       return;
@@ -162,7 +229,7 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE } = {}) {
     const usedColors = new Set([...players.values()].map(player => player.color));
     const freeColors = colors.filter(color => !usedColors.has(color));
     const color = freeColors[randomInt(freeColors.length)];
-    players.set(token, { id, clientId, name, color, response, slot, state: null, car: null, hat: null });
+    players.set(token, { id, accountId: account.id, clientId, name, color, response, slot, state: null, car: null, hat: null });
     features.start(players.get(token));
     activities.start(players.get(token));
     response.on('close', () => disconnect(token, slot));
@@ -172,7 +239,7 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE } = {}) {
       'Cache-Control': 'no-cache, no-transform',
       'X-Accel-Buffering': 'no'
     });
-    send(response, 'ready', { id, token, color, sessionFeatures: true, freeChat: false, moderation: true, spawnCars: true, worldTime: Date.now() - startTime,
+    send(response, 'ready', { id, accountId: account.id, token, color, sessionFeatures: true, freeChat: false, moderation: true, spawnCars: true, worldTime: Date.now() - startTime,
       x: [0, 3, -3, 6][slot % 4], z: -35 - Math.floor(slot / 4) * 3 });
     send(response, 'cars', [...cars.values()]);
     activities.sync(players.get(token));activities.football.broadcast();
@@ -435,5 +502,5 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE } = {}) {
     response.writeHead(204).end();
   });
 
-  return { join, move, admin, close: () => clearInterval(timer) };
+  return { register, login, join, move, admin, close: () => clearInterval(timer) };
 }

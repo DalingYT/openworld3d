@@ -29,6 +29,8 @@
       #apodo button:disabled { opacity: 0.65; cursor: wait; }
       #apodo p { margin: 0; font-size: 14px; }
       #apodo p:empty { display: none; }
+      #account-modes { display: flex; gap: 8px; }
+      #account-modes button[aria-pressed="true"] { outline: 2px solid #a8dbff; }
       #game-status {
         position: fixed;
         top: max(12px, env(safe-area-inset-top));
@@ -87,10 +89,18 @@
       </div>
     </div>
     <dialog id="apodo" aria-labelledby="texto-apodo">
-      <form>
-        <label id="texto-apodo" for="nombre">Introduce tu apodo, se mostrará a los demás jugadores</label>
-        <input id="nombre" name="nombre" maxlength="24" required autofocus autocomplete="off" />
-        <button type="submit">Entrar</button>
+      <form autocomplete="on">
+        <h2 id="texto-apodo">OpenWorld3D</h2>
+        <div id="account-modes" aria-label="Acceso a la cuenta">
+          <button id="account-login-mode" type="button" aria-pressed="true">Iniciar sesión</button>
+          <button id="account-register-mode" type="button" aria-pressed="false">Crear cuenta</button>
+        </div>
+        <label for="nombre">Nombre de usuario</label>
+        <input id="nombre" name="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required autofocus autocomplete="username" />
+        <label for="account-password">Contraseña</label>
+        <input id="account-password" name="password" type="password" minlength="8" maxlength="128" required autocomplete="current-password" />
+        <button id="account-submit" type="submit">Iniciar sesión</button>
+        <p id="account-id" role="status"></p>
         <p role="status"></p>
       </form>
     </dialog>

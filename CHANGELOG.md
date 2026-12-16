@@ -2,6 +2,14 @@
 
 Novedades de OpenWorld3D para jugadores, de la más reciente a la más antigua.
 
+## 2026-12-16
+
+### Cuentas
+- Pantalla inicial con **Iniciar sesión** y **Crear cuenta**.
+- Usuarios únicos con ID `OW-…` y contraseña almacenada como hash con sal.
+- El nombre de usuario identifica al jugador en la partida; el ID aparece en la lista de jugadores.
+- Cuentas guardadas en el servidor mediante un archivo configurable con `ACCOUNT_STORE_PATH`.
+
 ## 2026-11-17
 
 ### Novedades dentro del juego
