@@ -128,15 +128,6 @@
         <button id="settings-close" type="button" autofocus>Cerrar</button>
       </header>
       <label><input id="settings-coordinates" type="checkbox" checked /> Mostrar coordenadas</label>
-      <details id="settings-admin">
-        <summary>Administrador</summary>
-        <form id="admin-form" autocomplete="off">
-          <label for="admin-code">Código de 8 dígitos</label>
-          <input id="admin-code" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required />
-          <button type="submit">Acceder</button>
-        </form>
-        <p id="admin-status" role="status"></p>
-      </details>
     </dialog>
     <dialog id="admin-panel" aria-labelledby="admin-title">
       <header>

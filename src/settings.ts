@@ -1,14 +1,13 @@
 import './settings.css';
 
 type Player = { id: string; name: string; freeChat?: boolean };
-type AdminRequest = {action:'tp'|'bring';targetId:string} | { code: string } | {action:'announce';text:string} | {action:'reset_password';accountId:string;newPassword:string} | {action:'noclip'|'clip'|'groundcar'|'freecar'|'waterproof'|'waternormal'|'reloadall';targetId?:string} | { action: 'kick' | 'rename' | 'chat_allow' | 'chat_block' | 'fly' | 'unfly'; targetId: string; name?: string };
+type AdminRequest = {action:'tp'|'bring';targetId:string} | {action:'announce';text:string} | {action:'reset_password';accountId:string;newPassword:string} | {action:'noclip'|'clip'|'groundcar'|'freecar'|'waterproof'|'waternormal'|'reloadall';targetId?:string} | { action: 'kick' | 'rename' | 'chat_allow' | 'chat_block' | 'fly' | 'unfly'; targetId: string; name?: string };
 
 export function createSettings(sendRequest: (data: AdminRequest) => Promise<number>) {
   const trigger = document.querySelector<HTMLButtonElement>('#game-settings')!;
   const adminTrigger = document.querySelector<HTMLButtonElement>('#game-admin')!;
   const dialog = document.querySelector<HTMLDialogElement>('#settings-panel')!;
   const adminPanel = document.querySelector<HTMLDialogElement>('#admin-panel')!;
-  const admin = dialog.querySelector<HTMLDetailsElement>('#settings-admin')!;
   const sizes = document.createElement('fieldset');
   const sizesTitle = document.createElement('legend'); sizesTitle.textContent = 'Tamaño de controles'; sizes.append(sizesTitle);
   const defaults = { ui: matchMedia('(any-pointer: coarse)').matches ? 75 : 100, joystick: 140, chat: 100 };
@@ -38,11 +37,7 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
     for (const slider of sliders) { slider.value = String(defaults[slider.name as keyof typeof defaults]); slider.dispatchEvent(new Event('input')); }
   });
   const sizeHint = document.createElement('p'); sizeHint.textContent = 'Escala general de ×0.25 a ×1.50. Se guarda en este dispositivo. Joystick y chat también tienen su propio ajuste.';
-  sizes.append(sizeHint, resetSizes); admin.before(sizes);
-  const form = dialog.querySelector<HTMLFormElement>('#admin-form')!;
-  const input = form.querySelector<HTMLInputElement>('input')!;
-  const submit = form.querySelector<HTMLButtonElement>('button')!;
-  const status = dialog.querySelector<HTMLElement>('#admin-status')!;
+  sizes.append(sizeHint, resetSizes); dialog.querySelector('#settings-coordinates')!.after(sizes);
   const coordinates = dialog.querySelector<HTMLInputElement>('#settings-coordinates')!;
   const moderation = adminPanel.querySelector<HTMLFormElement>('#admin-moderation')!;
   const commands = adminPanel.querySelector<HTMLFormElement>('#admin-commands')!;
@@ -221,38 +216,8 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
   adminTrigger.addEventListener('click', () => adminPanel.showModal());
   dialog.querySelector('#settings-close')!.addEventListener('click', () => dialog.close());
   adminPanel.querySelector('#admin-close')!.addEventListener('click', () => adminPanel.close());
-  dialog.addEventListener('close', () => { input.value = ''; });
-  admin.addEventListener('toggle', () => {
-    if (admin.open && !form.hidden) input.focus();
-  });
   coordinates.addEventListener('change', () => {
     document.body.classList.toggle('hide-coordinates', !coordinates.checked);
-  });
-
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (submit.disabled) return;
-    const requestSession = session;
-    const code = input.value;
-    input.value = '';
-    submit.disabled = true;
-    status.textContent = 'Comprobando…';
-    const result = await request({ code });
-    if (requestSession !== session) return;
-    submit.disabled = false;
-
-    if (result === 204) {
-      form.hidden = true;
-      adminTrigger.hidden = !canModerate && !isOwner;
-      ownerReset.hidden = !isOwner;
-      updatePlayers();
-      status.textContent = 'Sesión de administrador activa.';
-      return;
-    }
-    status.textContent = result === 403 ? 'Código incorrecto.'
-      : result === 429 ? 'Demasiados intentos. Espera un minuto.'
-        : result === 503 ? 'El servidor aún no tiene un código de administrador.'
-          : 'No se pudo verificar el código.';
   });
 
   return {
@@ -270,9 +235,6 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
       ownerReset.hidden = !isOwner;
       dialog.close();
       adminPanel.close();
-      admin.open = false;
-      form.reset();
-      form.hidden = isOwner;
       moderation.reset();
       commands.reset();
       resultStatus.textContent = '';
@@ -280,8 +242,6 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
       ownerStatus.textContent = '';
       playerList = '';
       busy = false;
-      submit.disabled = false;
-      status.textContent = '';
     }
   };
 }
