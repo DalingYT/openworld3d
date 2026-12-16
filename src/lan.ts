@@ -39,9 +39,14 @@ export function createLan(
 ) {
   const dialog = document.querySelector<HTMLDialogElement>('#apodo')!;
   const form = dialog.querySelector('form')!;
-  const input = form.querySelector('input')!;
-  const button = form.querySelector('button')!;
-  const status = form.querySelector('p')!;
+  const input = form.querySelector<HTMLInputElement>('#nombre')!;
+  const passwordInput = form.querySelector<HTMLInputElement>('#account-password')!;
+  const button = form.querySelector<HTMLButtonElement>('#account-submit')!;
+  const status = form.querySelector<HTMLParagraphElement>('p:last-child')!;
+  const accountIdStatus = form.querySelector<HTMLParagraphElement>('#account-id')!;
+  const loginMode = form.querySelector<HTMLButtonElement>('#account-login-mode')!;
+  const registerMode = form.querySelector<HTMLButtonElement>('#account-register-mode')!;
+  let registering = false;
   const networkStatus = document.querySelector<HTMLElement>('#lan-status')!;
   const others = new Map<string, {
     avatar: THREE.Group;
@@ -60,9 +65,10 @@ export function createLan(
   document.querySelector('#game-status')!.append(roster);
   roster.addEventListener('pointerdown', () => { if (document.pointerLockElement) document.exitPointerLock(); });
   let rosterSignature = '';
+  let accountId = '';
   function showRoster(states: PlayerState[]) {
     roster.hidden = !token;
-    const names = [input.value.trim() + ' (tú)', ...states.map(state => state.name)];
+    const names = [input.value.trim() + ' (tú)' + (accountId ? ` · ${accountId}` : ''), ...states.map(state => state.name)];
     const signature = JSON.stringify(names);
     if (signature === rosterSignature) return;
     rosterSignature = signature;
@@ -183,27 +189,52 @@ export function createLan(
   }
 
   dialog.addEventListener('cancel', event => event.preventDefault());
+  function setAccountMode(create: boolean) {
+    registering = create;
+    loginMode.setAttribute('aria-pressed', String(!create));
+    registerMode.setAttribute('aria-pressed', String(create));
+    button.textContent = create ? 'Crear cuenta' : 'Iniciar sesión';
+    passwordInput.autocomplete = create ? 'new-password' : 'current-password';
+    accountIdStatus.textContent = '';
+    status.textContent = '';
+  }
+  loginMode.addEventListener('click', () => setAccountMode(false));
+  registerMode.addEventListener('click', () => setAccountMode(true));
   input.addEventListener('input', () => input.setCustomValidity(''));
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    const name = input.value.trim();
-    if (!name || /[\p{Cc}\p{Cf}]/u.test(name)) {
-      input.setCustomValidity('Escribe un apodo válido.');
-      input.reportValidity();
+    const username = input.value.trim();
+    const password = passwordInput.value;
+    button.disabled = true;
+    status.textContent = registering ? 'Creando cuenta…' : 'Iniciando sesión…';
+    let sessionToken = '';
+    try {
+      const response = await fetch(serverUrl + (registering ? '/account/register' : '/account/login'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const account = await response.json();
+      if (!response.ok) throw new Error(account.error || 'No se pudo acceder a la cuenta.');
+      sessionToken = account.sessionToken;
+      accountId = account.id;
+      accountIdStatus.textContent = registering ? `Tu ID de cuenta es ${account.id}. Guárdalo para identificar tu cuenta.` : `ID de cuenta: ${account.id}`;
+      status.textContent = 'Conectando al mundo…';
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : 'No se pudo conectar con el servidor.';
+      button.disabled = false;
       return;
     }
-
-    button.disabled = true;
-    status.textContent = 'Conectando…';
-    const connection = new EventSource(serverUrl + '/lan/join?' + new URLSearchParams({ name, clientId }));
+    const name = username;
+    const connection = new EventSource(serverUrl + '/lan/join?' + new URLSearchParams({ name, clientId, accountSession: sessionToken }));
     stream = connection;
 
     connection.addEventListener('ready', event => {
       const ready = JSON.parse(event.data) as {
-        id: string; token: string; x: number; z: number; color: number;
+        id: string; accountId: string; token: string; x: number; z: number; color: number;
         sessionFeatures?: boolean; worldTime?: number; moderation?: boolean; spawnCars?: boolean;
       };
       token = ready.token;
+      accountId = ready.accountId;
       shop.setConnected(true);
       settings.setConnected(true, ready.moderation);
       playerId = ready.id;

@@ -8,6 +8,10 @@ Explora un mundo 3D con tus amigos desde el navegador. Elige tu apodo, ponte un 
 
 ## Cómo jugar
 
+Al abrir el juego, elige **Iniciar sesión** o **Crear cuenta**. Los usuarios tienen entre 3 y 20 letras, números o guiones bajos; las contraseñas deben tener al menos 8 caracteres. Al registrarte recibirás un ID `OW-…`, que también aparece junto a tu nombre en **Jugadores**. Las contraseñas se guardan como hashes con sal en el servidor.
+
+El servidor guarda las cuentas en `server/data/accounts.json` de forma predeterminada. Para mover ese archivo fuera de la carpeta del proyecto, define `ACCOUNT_STORE_PATH` con la ruta deseada antes de iniciar Node. En alojamientos con disco efímero, configura un volumen persistente y apunta `ACCOUNT_STORE_PATH` a ese volumen; sin él, las cuentas pueden perderse al reiniciar o volver a desplegar el servicio.
+
 - **En PC**, usa `WASD` para moverte, `Shift` para correr y `Espacio` para saltar. Pulsa `T` para cambiar de cámara y `C` para abrir el chat.
 - **En móvil**, usa el joystick para moverte y arrastra el escenario para mirar. Toca los botones en pantalla para correr, saltar o cambiar de cámara.
 - Pulsa **Sacar carro**, acércate y usa `E` o **Subir al carro**. Maneja con `W` para acelerar, `S` para reversa y `A`/`D` para girar. En móvil, usa los dos ejes del joystick.
