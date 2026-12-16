@@ -30,7 +30,7 @@ export function textured<T extends Surface>(material: T, kind: 'ground' | 'wall'
 export function setupTextures() {
   try { enabled = localStorage.getItem('openworld3d.textures') !== 'false'; } catch { enabled = true; }
   const label = document.createElement('label'), input = document.createElement('input'); input.type = 'checkbox'; input.checked = enabled;
-  label.append(input, ' Texturas del terreno y edificios'); document.querySelector('#settings-admin')!.before(label);
+  label.append(input, ' Texturas del terreno y edificios'); document.querySelector('#settings-options-anchor')!.before(label);
   const apply = () => { for (const [material, kind] of materials) { material.map = enabled ? texture(kind) : null; material.needsUpdate = true; } };
   input.addEventListener('change', () => { enabled = input.checked; apply(); try { localStorage.setItem('openworld3d.textures', String(enabled)); } catch {} }); apply();
 }

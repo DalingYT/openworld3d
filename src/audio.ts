@@ -66,7 +66,7 @@ export function setupAudio() {
     slider.addEventListener('input', () => { if (kind === 'music') musicVolume = Number(slider.value) / 100; else effectsVolume = Number(slider.value) / 100; update(); save(); });
     label.style.display = 'grid'; label.append(caption, slider); box.append(label); update();
   }
-  document.querySelector('#settings-admin')!.before(box);
+  document.querySelector('#settings-options-anchor')!.before(box);
   document.addEventListener('pointerdown', () => { void unlock(); }, {capture: true});
   document.addEventListener('keydown', event => { if (!event.repeat) void unlock(); }, {capture: true});
   document.addEventListener('visibilitychange', () => {

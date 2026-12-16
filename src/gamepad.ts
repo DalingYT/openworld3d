@@ -65,7 +65,7 @@ export function createGamepad(actions: { jump: () => void; camera: () => void; r
     dialog.showModal();
   });
   const section = document.createElement('fieldset'), legend = document.createElement('legend'); legend.textContent = 'Mando'; section.append(legend, status, configure);
-  document.querySelector('#settings-admin')!.before(section);
+  document.querySelector('#settings-options-anchor')!.before(section);
   return {
     get open() { return dialog.open; },
     input,
