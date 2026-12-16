@@ -19,6 +19,7 @@ const server = createServer((request, response) => {
 
   const handler = pathname === '/account/register' ? room.register
     : pathname === '/account/login' ? room.login
+      : pathname === '/account/join-ticket' ? room.joinTicket
       : pathname === '/lan/join' ? room.join
     : pathname === '/lan/move' ? room.move
       : pathname === '/lan/admin' ? room.admin : null;

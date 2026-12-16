@@ -41,12 +41,21 @@ export function createLan(
   const form = dialog.querySelector('form')!;
   const input = form.querySelector<HTMLInputElement>('#nombre')!;
   const passwordInput = form.querySelector<HTMLInputElement>('#account-password')!;
+  const rememberInput = form.querySelector<HTMLInputElement>('#account-remember')!;
   const button = form.querySelector<HTMLButtonElement>('#account-submit')!;
   const status = form.querySelector<HTMLParagraphElement>('p:last-child')!;
   const accountIdStatus = form.querySelector<HTMLParagraphElement>('#account-id')!;
   const loginMode = form.querySelector<HTMLButtonElement>('#account-login-mode')!;
   const registerMode = form.querySelector<HTMLButtonElement>('#account-register-mode')!;
   let registering = false;
+  let rememberedSessionToken = '';
+  let rememberedUsername = '';
+  let resumingRememberedSession = false;
+  function clearSavedAuth() { try { localStorage.removeItem('openworld3d.auth'); } catch {} }
+  function saveAuth(username: string, sessionToken: string, expiresAt: number) {
+    try { localStorage.setItem('openworld3d.auth', JSON.stringify({ username, sessionToken, expiresAt })); return true; }
+    catch { return false; }
+  }
   const networkStatus = document.querySelector<HTMLElement>('#lan-status')!;
   const others = new Map<string, {
     avatar: THREE.Group;
@@ -203,29 +212,53 @@ export function createLan(
   input.addEventListener('input', () => input.setCustomValidity(''));
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const username = input.value.trim();
+    const resuming = Boolean(rememberedSessionToken);
+    const username = resuming ? rememberedUsername : input.value.trim();
     const password = passwordInput.value;
     button.disabled = true;
-    status.textContent = registering ? 'Creando cuenta…' : 'Iniciando sesión…';
-    let sessionToken = '';
+    status.textContent = resuming ? 'Reanudando sesión…' : registering ? 'Creando cuenta…' : 'Iniciando sesión…';
+    let sessionToken = rememberedSessionToken;
+    rememberedSessionToken = '';
+    if (!resuming) {
+      try {
+        const remember = rememberInput.checked;
+        const response = await fetch(serverUrl + (registering ? '/account/register' : '/account/login'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password, remember })
+        });
+        const account = await response.json();
+        if (!response.ok) throw new Error(account.error || 'No se pudo acceder a la cuenta.');
+        sessionToken = account.sessionToken;
+        accountId = account.id;
+        accountIdStatus.textContent = registering ? `Tu ID de cuenta es ${account.id}. Guárdalo para identificar tu cuenta.` : `ID de cuenta: ${account.id}`;
+        if (remember && !saveAuth(username, sessionToken, account.expiresAt)) status.textContent = 'No se pudo guardar la sesión en este navegador; tendrás que iniciar sesión otra vez.';
+        else if (!remember) clearSavedAuth();
+        status.textContent = 'Conectando al mundo…';
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'No se pudo conectar con el servidor.';
+        button.disabled = false;
+        return;
+      }
+    }
+    resumingRememberedSession = resuming;
+    let joinTicket = '';
     try {
-      const response = await fetch(serverUrl + (registering ? '/account/register' : '/account/login'), {
+      const response = await fetch(serverUrl + '/account/join-ticket', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ sessionToken })
       });
-      const account = await response.json();
-      if (!response.ok) throw new Error(account.error || 'No se pudo acceder a la cuenta.');
-      sessionToken = account.sessionToken;
-      accountId = account.id;
-      accountIdStatus.textContent = registering ? `Tu ID de cuenta es ${account.id}. Guárdalo para identificar tu cuenta.` : `ID de cuenta: ${account.id}`;
-      status.textContent = 'Conectando al mundo…';
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'La sesión venció. Inicia sesión de nuevo.');
+      joinTicket = result.joinTicket;
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'No se pudo conectar con el servidor.';
+      if (resuming) clearSavedAuth();
+      resumingRememberedSession = false;
       button.disabled = false;
+      status.textContent = error instanceof Error ? error.message : 'No se pudo validar la sesión.';
       return;
     }
     const name = username;
-    const connection = new EventSource(serverUrl + '/lan/join?' + new URLSearchParams({ name, clientId, accountSession: sessionToken }));
+    const connection = new EventSource(serverUrl + '/lan/join?' + new URLSearchParams({ name, clientId, joinTicket }));
     stream = connection;
 
     connection.addEventListener('ready', event => {
@@ -269,6 +302,8 @@ export function createLan(
     connection.addEventListener('kicked', event => {
       const removal = event.data ? JSON.parse(event.data) : {};
       connection.close();
+      clearSavedAuth();
+      resumingRememberedSession = false;
       stream = null;
       token = null;
       announcements.clear();
@@ -343,16 +378,35 @@ export function createLan(
         networkStatus.hidden = false;
         return;
       }
+      const sessionRejected = connection.readyState === EventSource.CLOSED;
       connection.close();
       stream = null;
       button.disabled = false;
-      status.textContent = 'No se pudo entrar. Comprueba el servidor o vuelve a intentar.';
+      if (resumingRememberedSession && sessionRejected) {
+        clearSavedAuth();
+        resumingRememberedSession = false;
+        status.textContent = 'La sesión guardada venció o ya no es válida. Inicia sesión de nuevo.';
+      } else status.textContent = 'No se pudo entrar. Comprueba el servidor o vuelve a intentar.';
     });
   });
   window.addEventListener('pagehide', event => {
     if (!event.persisted) stream?.close();
   });
-  dialog.showModal();
+  let savedSession: { username?: unknown; sessionToken?: unknown; expiresAt?: unknown } | null = null;
+  try {
+    const raw = localStorage.getItem('openworld3d.auth');
+    if (raw) savedSession = JSON.parse(raw);
+  } catch { clearSavedAuth(); }
+  if (savedSession && typeof savedSession.username === 'string' && typeof savedSession.sessionToken === 'string' && typeof savedSession.expiresAt === 'number' && savedSession.expiresAt > Date.now()) {
+    rememberedUsername = savedSession.username;
+    rememberedSessionToken = savedSession.sessionToken;
+    input.value = rememberedUsername;
+    status.textContent = 'Reanudando sesión…';
+    queueMicrotask(() => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  } else {
+    clearSavedAuth();
+    dialog.showModal();
+  }
 
   return {
     get waterproof() { return waterproof; },

@@ -2,7 +2,7 @@ import { createActivities } from './activities.mjs';
 import { filterChat } from './chat-filter.mjs';
 import { createChatModeration } from './chat-moderation.mjs';
 import { createSessionFeatures } from './session-features.mjs';
-import { randomInt, randomUUID, randomBytes, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
+import { randomInt, randomUUID, randomBytes, timingSafeEqual, createHmac, scrypt as scryptCallback } from 'node:crypto';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -17,6 +17,7 @@ const scrypt = promisify(scryptCallback);
 
 export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId = process.env.OWNER_ACCOUNT_ID || 'OW-4CC763A36390', accountStore = process.env.ACCOUNT_STORE_PATH || 'server/data/accounts.json' } = {}) {
   const players = new Map();
+  const joinTickets = new Map();
   const chatModeration = createChatModeration();
   const slots = new Set();
   const cars = new Map();
@@ -29,17 +30,75 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
   const startTime = lastPing;
   const accountFile = resolve(accountStore);
   const accounts = new Map();
-  const accountSessions = new Map();
-  try {
-    const saved = JSON.parse(readFileSync(accountFile, 'utf8'));
-    for (const account of saved) if (account && typeof account.username === 'string' && typeof account.id === 'string') accounts.set(account.username.toLowerCase(), account);
-  } catch (error) { if (error.code !== 'ENOENT') console.error('Could not read account store:', error.message); }
+  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (Boolean(supabaseUrl) !== Boolean(supabaseKey)) throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must both be configured.');
+  const useSupabase = Boolean(supabaseUrl && supabaseKey);
 
-  function persistAccounts() {
+  async function supabaseRequest(path, options = {}) {
+    const result = await fetch(supabaseUrl + path, {
+      ...options,
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+    if (!result.ok) throw Object.assign(new Error('Supabase account request failed.'), { status: result.status });
+    return result;
+  }
+
+  async function loadAccounts() {
+    if (useSupabase) {
+      const response = await supabaseRequest('/rest/v1/openworld_accounts?select=id,username,username_key,salt,hash&limit=10000');
+      const rows = await response.json();
+      for (const row of rows) accounts.set(row.username_key, { id: row.id, username: row.username, salt: row.salt, hash: row.hash });
+      console.log(`Loaded ${accounts.size} accounts from persistent storage.`);
+      return;
+    }
+    try {
+      const saved = JSON.parse(readFileSync(accountFile, 'utf8'));
+      for (const account of saved) if (account && typeof account.username === 'string' && typeof account.id === 'string') accounts.set(account.username.toLowerCase(), account);
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  const accountsReady = loadAccounts();
+  void accountsReady.catch(error => console.error('Account storage initialization failed:', error.message));
+
+  async function persistAccount(account) {
+    if (useSupabase) {
+      await supabaseRequest('/rest/v1/openworld_accounts?on_conflict=id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ id: account.id, username: account.username, username_key: account.username.toLowerCase(), salt: account.salt, hash: account.hash })
+      });
+      return;
+    }
     mkdirSync(dirname(accountFile), { recursive: true });
     const temporary = accountFile + '.tmp';
     writeFileSync(temporary, JSON.stringify([...accounts.values()]), { mode: 0o600 });
     renameSync(temporary, accountFile);
+  }
+
+  function makeAccountSession(account, remember) {
+    const expiresAt = Date.now() + (remember ? 30 : 1) * 24 * 60 * 60 * 1000;
+    const payload = Buffer.from(JSON.stringify({ id: account.id, expiresAt })).toString('base64url');
+    const signature = createHmac('sha256', account.hash).update(payload).digest('base64url');
+    return { sessionToken: `${payload}.${signature}`, expiresAt };
+  }
+  function accountFromSession(sessionToken) {
+    if (typeof sessionToken !== 'string' || sessionToken.length > 1024) return null;
+    const [payload, signature, extra] = sessionToken.split('.');
+    if (!payload || !signature || extra !== undefined) return null;
+    try {
+      const { id, expiresAt } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      if (typeof id !== 'string' || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
+      const account = [...accounts.values()].find(item => item.id === id);
+      if (!account) return null;
+      const expected = createHmac('sha256', account.hash).update(payload).digest();
+      const actual = Buffer.from(signature, 'base64url');
+      return actual.length === expected.length && timingSafeEqual(actual, expected) ? account : null;
+    } catch { return null; }
   }
   async function readAccountBody(request, response) {
     if (request.method !== 'POST') { response.writeHead(405).end(); return null; }
@@ -48,15 +107,15 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
     for await (const part of request) { raw += part; if (raw.length > 2048) { response.writeHead(413).end(); return null; } }
     try { return JSON.parse(raw); } catch { response.writeHead(400).end(); return null; }
   }
-  function accountResponse(response, account) {
-    const sessionToken = randomBytes(32).toString('hex');
-    accountSessions.set(sessionToken, account.id);
+  function accountResponse(response, account, remember) {
+    const { sessionToken, expiresAt } = makeAccountSession(account, remember);
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-      .end(JSON.stringify({ id: account.id, username: account.username, sessionToken }));
+      .end(JSON.stringify({ id: account.id, username: account.username, sessionToken, expiresAt }));
   }
   async function register(request, response) {
     try {
       const data = await readAccountBody(request, response); if (!data) return;
+      await accountsReady;
       const username = typeof data.username === 'string' ? data.username.trim() : '';
       const password = typeof data.password === 'string' ? data.password : '';
       if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || filterChat(username) !== username || password.length < 8 || password.length > 128) {
@@ -71,21 +130,49 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
       while ([...accounts.values()].some(existing => existing.id === id));
       const account = { id, username, salt, hash };
       accounts.set(key, account);
-      try { persistAccounts(); } catch (error) { accounts.delete(key); console.error('Could not save account:', error.message); response.writeHead(503).end(JSON.stringify({ error: 'No se pudo guardar la cuenta. Inténtalo más tarde.' })); return; }
-      accountResponse(response, account);
-    } catch (error) { console.error('Account registration failed:', error.message); if (!response.headersSent) response.writeHead(500).end(); }
+      try { await persistAccount(account); } catch (error) {
+        accounts.delete(key);
+        if (error.status === 409) { response.writeHead(409).end(JSON.stringify({ error: 'Ese nombre de usuario ya está registrado.' })); return; }
+        console.error('Could not save account:', error.message);
+        response.writeHead(503).end(JSON.stringify({ error: 'No se pudo guardar la cuenta. Revisa la base de datos del servidor.' })); return;
+      }
+      accountResponse(response, account, data.remember === true);
+    } catch (error) {
+      console.error('Account registration failed:', error.message);
+      if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: 'El almacenamiento de cuentas no está disponible.' }));
+    }
   }
   async function login(request, response) {
     try {
       const data = await readAccountBody(request, response); if (!data) return;
+      await accountsReady;
       const username = typeof data.username === 'string' ? data.username.trim() : '';
       const password = typeof data.password === 'string' ? data.password : '';
       const account = accounts.get(username.toLowerCase());
       if (!account || password.length > 128) { response.writeHead(401).end(JSON.stringify({ error: 'Usuario o contraseña incorrectos.' })); return; }
       const hash = await scrypt(password, account.salt, 64);
       if (!timingSafeEqual(hash, Buffer.from(account.hash, 'hex'))) { response.writeHead(401).end(JSON.stringify({ error: 'Usuario o contraseña incorrectos.' })); return; }
-      accountResponse(response, account);
-    } catch (error) { console.error('Account login failed:', error.message); if (!response.headersSent) response.writeHead(500).end(); }
+      accountResponse(response, account, data.remember === true);
+    } catch (error) {
+      console.error('Account login failed:', error.message);
+      if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: 'El almacenamiento de cuentas no está disponible.' }));
+    }
+  }
+  async function joinTicket(request, response) {
+    try {
+      const data = await readAccountBody(request, response); if (!data) return;
+      await accountsReady;
+      const account = accountFromSession(data.sessionToken);
+      if (!account) { response.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: 'La sesión venció. Inicia sesión de nuevo.' })); return; }
+      const now = Date.now();
+      for (const [ticket, value] of joinTickets) if (value.expiresAt <= now) joinTickets.delete(ticket);
+      const ticket = randomBytes(32).toString('hex');
+      joinTickets.set(ticket, { accountId: account.id, expiresAt: now + 60_000 });
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ joinTicket: ticket }));
+    } catch (error) {
+      console.error('Could not issue a game session ticket:', error.message);
+      if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: 'No se pudo validar la cuenta en el servidor.' }));
+    }
   }
 
   function send(response, event, data) {
@@ -193,7 +280,7 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
     response.writeHead(409).end();
   }
 
-  function join(request, response) {
+  async function join(request, response) {
     if (request.method !== 'GET') {
       response.writeHead(405).end();
       return;
@@ -203,8 +290,14 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
       return;
     }
     const url = new URL(request.url ?? '/', 'http://localhost');
-    const accountId = accountSessions.get(url.searchParams.get('accountSession') ?? '');
-    const account = accountId ? [...accounts.values()].find(item => item.id === accountId) : null;
+    try { await accountsReady; }
+    catch (error) { console.error('Account storage is unavailable:', error.message); response.writeHead(503).end(); return; }
+    const ticket = url.searchParams.get('joinTicket') ?? '';
+    const ticketData = joinTickets.get(ticket);
+    joinTickets.delete(ticket);
+    const account = ticketData && ticketData.expiresAt > Date.now()
+      ? [...accounts.values()].find(item => item.id === ticketData.accountId)
+      : null;
     if (!account) { response.writeHead(401).end(); return; }
     const rawClientId = url.searchParams.get('clientId') ?? '';
     const clientId = /^[a-zA-Z0-9-]{16,64}$/.test(rawClientId) ? rawClientId : 'ip:' + request.socket.remoteAddress;
@@ -488,7 +581,7 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
     try {
       target.salt = randomBytes(16).toString('hex');
       target.hash = (await scrypt(password, target.salt, 64)).toString('hex');
-      persistAccounts();
+      await persistAccount(target);
     }
     catch (error) {
       Object.assign(target, previous);
@@ -496,7 +589,6 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
       return response.writeHead(503).end();
     }
     response.writeHead(204).end();
-    for (const [sessionToken, id] of accountSessions) if (id === target.id) accountSessions.delete(sessionToken);
     for (const [playerToken, active] of [...players]) if (active.accountId === target.id) {
       send(active.response, 'kicked', { reason: 'La contraseña de esta cuenta se restableció. Inicia sesión de nuevo.' });
       active.response.end();
@@ -531,5 +623,5 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
     response.writeHead(204).end();
   });
 
-  return { register, login, join, move, admin, close: () => clearInterval(timer) };
+  return { register, login, joinTicket, join, move, admin, close: () => clearInterval(timer) };
 }

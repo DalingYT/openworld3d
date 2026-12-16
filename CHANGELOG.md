@@ -7,6 +7,8 @@ Novedades de OpenWorld3D para jugadores, de la más reciente a la más antigua.
 ### Administración de cuentas
 - El propietario tiene acceso permanente al panel de administrador mediante su ID de cuenta.
 - El panel permite restablecer contraseñas por ID y cierra las sesiones de la cuenta afectada.
+- Las cuentas pueden guardarse en Supabase para conservarse entre reinicios del servidor.
+- Opción para mantener la sesión iniciada durante 30 días en el mismo navegador.
 
 ### Cuentas
 - Pantalla inicial con **Iniciar sesión** y **Crear cuenta**.
