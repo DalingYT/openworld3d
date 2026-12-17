@@ -1,6 +1,7 @@
 import { createChangelog } from './changelog';
 import { createPhone } from './phone';
 import { outfit, poseEmote } from './customization';
+import { setFaceExpression } from './expressions';
 import { createVehicleRoster } from './vehicle-roster';
 import { createAnnouncements } from './announcements';
 import { createLife } from './life';
@@ -361,6 +362,7 @@ export function createLan(
       if (!token) return;
       const { id, name, phrase, text } = JSON.parse(event.data) as { id: string; name: string; phrase?: string; text?: string };
       const avatar = id === playerId ? player : others.get(id)?.avatar;
+      if (avatar && phrase) setFaceExpression(avatar, phrase);
       chat.receive(name, phrase, avatar?.position, text);
     });
     connection.addEventListener('error', () => {

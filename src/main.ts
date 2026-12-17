@@ -95,7 +95,9 @@ function makeAvatar(color = 0x3366ff) {
   face.name = 'face';
   face.rotation.y = Math.PI;
   face.position.set(0, 1.3, -0.505);
-  avatar.add(body, face);
+  const expression = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  expression.name = 'face-expression'; expression.rotation.y = Math.PI; expression.position.set(0, 1.3, -0.512); expression.visible = false;
+  avatar.add(body, face, expression);
   for (const x of [-0.15, 0.15]) {
     const eye = new THREE.Mesh(eyeGeometry, eyeMaterial);
     eye.name = 'eye';

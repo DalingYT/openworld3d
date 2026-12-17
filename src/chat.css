@@ -41,9 +41,22 @@
   cursor: pointer;
   font: inherit;
 }
-#game-chat .reaction-image-button { width: 52px; height: 52px; padding: 4px; }
-#game-chat .reaction-image-button img { width: 100%; height: 100%; object-fit: contain; }
-#game-chat .chat-expression { width: 28px; height: 28px; object-fit: contain; vertical-align: middle; }
+#face-expressions {
+  position: fixed;
+  z-index: 2;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(72px, env(safe-area-inset-bottom));
+  max-width: min(280px, calc(100vw - 24px));
+  color: white;
+  background: #162739ed;
+  border-radius: 9px;
+  font: 14px/1.35 system-ui, sans-serif;
+}
+#face-expressions summary { min-height: 28px; padding: 8px 12px; cursor: pointer; }
+#face-expressions .face-expression-buttons { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 12px; }
+#face-expressions button { border: 1px solid #5d758a; border-radius: 6px; width: 48px; height: 48px; padding: 4px; color: white; background: #2c465f; cursor: pointer; font: inherit; }
+#face-expressions button img { width: 100%; height: 100%; object-fit: contain; }
+#face-expressions button:last-child { width: auto; padding: 4px 9px; }
 #game-chat p { margin: 0 12px 8px; }
 #game-chat p:empty { display: none; }
 

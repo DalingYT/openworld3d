@@ -21,7 +21,7 @@ La cuenta propietaria se identifica mediante `OWNER_ACCOUNT_ID` (valor predeterm
 
 El paisaje incluye árboles y rocas. Descubre las zonas por su nombre y abre **Jugadores** para ver quién está en la partida.
 
-En **Tienda** también puedes cambiar el color de tu personaje. Usa **Espacio** o **Saltar** para saltar con el carro. Abre el chat para enviar reacciones sobre tu personaje. Cerca del punto de aparición encontrarás una máquina **Arcade** con un juego de reflejos y récord guardado en tu dispositivo.
+En **Tienda** también puedes cambiar el color de tu personaje. Usa **Espacio** o **Saltar** para saltar con el carro. Abre **Expresiones faciales** para cambiar la cara de tu avatar; las reacciones del chat siguen apareciendo sobre el personaje. Cerca del punto de aparición encontrarás una máquina **Arcade** con un juego de reflejos y récord guardado en tu dispositivo.
 
 Los carros tienen aceleración progresiva, inercia y derrape en curvas rápidas. Pulsa la dirección opuesta para frenar antes de ir en reversa. Conservan el impulso al saltar y caen al salir de un borde.
 
