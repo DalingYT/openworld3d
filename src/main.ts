@@ -6,6 +6,7 @@ import { createDrivingHud } from './driving-hud';
 import { hitsHouse } from './life';
 import { setupTextures } from './textures';
 import { createGamepad } from './gamepad';
+import { setFaceExpression } from './expressions';
 import { setupAudio, updateAudio, sfx } from './audio';
 import * as THREE from 'three';
 import { World, setTerrainLight, waterSpeed, zoneName } from './world';
@@ -72,10 +73,6 @@ const cars = createCars(scene, world);
 const arcade = createArcade(scene, world);
 const bodyGeometry = new THREE.BoxGeometry(1, 2, 1);
 const bodyMaterials = new Map<number, THREE.MeshLambertMaterial>();
-const faceGeometry = new THREE.PlaneGeometry(0.6, 0.6);
-const faceMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x111111 });
-const eyeGeometry = new THREE.BoxGeometry(0.1, 0.1, 0.02);
 
 function avatarMaterial(color: number) {
   let material = bodyMaterials.get(color);
@@ -91,19 +88,10 @@ function makeAvatar(color = 0x3366ff) {
   const body = new THREE.Mesh(bodyGeometry, avatarMaterial(color));
   body.name = 'body';
   body.position.y = 1;
-  const face = new THREE.Mesh(faceGeometry, faceMaterial);
-  face.name = 'face';
-  face.rotation.y = Math.PI;
-  face.position.set(0, 1.3, -0.505);
   const expression = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  expression.name = 'face-expression'; expression.rotation.y = Math.PI; expression.position.set(0, 1.3, -0.512); expression.visible = false;
-  avatar.add(body, face, expression);
-  for (const x of [-0.15, 0.15]) {
-    const eye = new THREE.Mesh(eyeGeometry, eyeMaterial);
-    eye.name = 'eye';
-    eye.position.set(x, 1.4, -0.52);
-    avatar.add(eye);
-  }
+  expression.name = 'face-expression'; expression.rotation.y = Math.PI; expression.position.set(0, 1.3, -0.512);
+  avatar.add(body, expression);
+  setFaceExpression(avatar, 'faceSup');
   return avatar;
 }
 

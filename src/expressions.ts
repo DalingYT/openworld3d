@@ -6,7 +6,7 @@ export const faceExpressions: Record<string, { file: string; label: string }> = 
   faceHuh: { file: 'huh.png', label: '¿Qué?' }, facePlease: { file: 'please.png', label: 'Por favor' },
   faceBro: { file: 'bro.png', label: 'Bro' }, faceDead: { file: 'dead.png', label: 'Muerto de risa' },
   faceSup: { file: 'sup.png', label: '¿Qué onda?' }, faceYay: { file: 'yay.png', label: '¡Siii!' },
-  faceAaaa: { file: 'aaaah.png', label: '¡Aaaah!' }, faceReset: { file: '', label: 'Normal' }
+  faceAaaa: { file: 'aaaah.png', label: '¡Aaaah!' }, faceReset: { file: 'sup.png', label: 'Normal' }
 };
 
 const textures = new Map<string, THREE.Texture>();
@@ -18,16 +18,17 @@ export function setFaceExpression(avatar: THREE.Group, id: string) {
   const expression = faceExpressions[id];
   if (!face || !expression) return;
   if (!expression.file) { face.visible = false; return; }
-  let material = materials.get(id);
+  const textureId = id === 'faceReset' ? 'faceSup' : id;
+  let material = materials.get(textureId);
   if (!material) {
-    let texture = textures.get(id);
+    let texture = textures.get(textureId);
     if (!texture) {
       texture = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}expressions/${expression.file}`);
       texture.colorSpace = THREE.SRGBColorSpace;
-      textures.set(id, texture);
+      textures.set(textureId, texture);
     }
     material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    materials.set(id, material);
+    materials.set(textureId, material);
   }
   face.material = material;
   face.visible = true;
