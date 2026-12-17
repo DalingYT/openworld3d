@@ -4,6 +4,10 @@ import buildings from '../shared/city-buildings.json';
 
 export const CITY_HEIGHT = 5.5;
 export const CITY_LIMITS = { minX: -52, maxX: 52, minZ: -156, maxZ: -42 };
+export const BENCHES = activities.benches;
+export function isNearBench(x: number, z: number, radius = 3.4) {
+  return BENCHES.some(bench => Math.hypot(x - bench.x, z - bench.z) <= radius);
+}
 
 export function hitsBuilding(x: number, z: number, radius: number) {
   return buildings.some(block =>
@@ -111,7 +115,7 @@ export function addCity(scene: THREE.Scene) {
     add(curb,x,y+.08,z,1.3,.16,1.3);
   }
   for(const z of streets)for(const x of [-36,0,36])for(let i=-3;i<=3;i++)add(0xe8e6d9,x+i*.8,y+.07,z+5.8,.45,.025,2.4);
-  for(const x of [-46,46])for(const z of [-65,-102,-140]){
+  for(const {x,z} of BENCHES){
     add(0x724d35,x,y+.65,z,3,.2,.65);add(0x724d35,x,y+1,z+.35,3,.7,.12);
     for(const offset of [-1,1])add(0x3b4548,x+offset,y+.3,z,.15,.6,.5);
     add(0x4f7a42,x,y+.4,z-3,1.3,.8,1.3);

@@ -52,9 +52,9 @@ Abre **Teléfono** para comprar comida, ropa, alerones y stickers, o usar los em
 
 Con menos de **15% de energía** debes descansar: puedes caminar, pero no correr, saltar ni subir a vehículos. Compra una casa en **Casas y amigos**, entra y usa **Dormir en mi casa · 1 minuto**. Solo puedes dormir en tu propia casa. Dormir tarda 60 segundos y recupera la energía. Comer recupera hambre; jugar y usar emotes aumenta la diversión.
 
-En **Teléfono → Fútbol** elige **1v1, 2v2, 3v3, 4v4 o 5v5**. Los equipos se forman automáticamente y empieza al llenarse. Acércate al balón y pulsa **F** o **Patear**. Dura 3 minutos o hasta 5 goles: el equipo ganador recibe 20 GC y el resto 5 GC.
+En **Teléfono → Fútbol** elige equipos de **1 a 5 por lado**, incluso desiguales (por ejemplo, 2v1, 3v2 o 5v3). Los equipos se forman automáticamente y empieza al llenarse. Acércate al balón y pulsa **F** o **Patear**. Dura 3 minutos o hasta 5 goles: el equipo ganador recibe 20 GC y el resto 5 GC.
 
-La ciudad tiene vecinos con consejos, bancos y farolas. Puedes encontrar animales y explorar bosque, dunas y tundra. Las casas son un 40% más anchas y profundas, con muebles sencillos; los carros giran un 35% más rápido.
+La ciudad tiene vecinos con consejos, bancos y farolas. Acércate a un banco y pulsa **E** (o toca **Sentarse**) para descansar; vuelve a moverte para levantarte. Puedes encontrar animales y explorar bosque, dunas y tundra. Las casas son un 40% más anchas y profundas, con muebles sencillos; los carros giran un 35% más rápido.
 
 En **Configuración → Tamaño de controles → Escala de interfaz**, ajusta todos los menús y controles de **×0.25 a ×1.50**. En móviles comienza en ×0.75; el ajuste queda guardado en ese dispositivo. El joystick y el chat mantienen sus ajustes individuales.
 

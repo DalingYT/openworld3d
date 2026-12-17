@@ -10,7 +10,7 @@ export function createFootball(players,send,changed,now=Date.now) {
       p.state={x:g.x+(i-(ids.length-1)/2)*3,y:g.height,z:g.z+(team===0?10:-10),yaw:team===0?0:Math.PI};send(p.response,'teleport',p.state);
     }
   }
-  function snapshots(){return games.map(g=>({id:g.id,x:g.x,z:g.z,red:g.red,blue:g.blue,score:g.score,phase:g.phase,until:g.until,ball:{x:g.ball.x,z:g.ball.z}}));}
+  function snapshots(){return games.map(g=>({id:g.id,x:g.x,z:g.z,redSize:g.redSize,blueSize:g.blueSize,red:g.red,blue:g.blue,score:g.score,phase:g.phase,until:g.until,ball:{x:g.ball.x,z:g.ball.z}}));}
   function broadcast(){const data=snapshots();for(const p of players.values())send(p.response,'football',data);}
   function leave(p){const g=gameOf(p);if(!g)return;g.red=g.red.filter(id=>id!==p.id);g.blue=g.blue.filter(id=>id!==p.id);g.phase='waiting';g.score=[0,0];g.until=0;resetBall(g);broadcast();}
   function act(p,data){
@@ -19,9 +19,12 @@ export function createFootball(players,send,changed,now=Date.now) {
       const g=games.find(g=>g.id===Number(data.mode));if(!g)return 400;
       if(p.car || p.sleepUntil>now() || p.needs.energy<15)return 409;
       if(gameOf(p)===g)return 204;
-      if(g.red.length>=g.id&&g.blue.length>=g.id)return 409;
-      leave(p);(g.red.length<=g.blue.length?g.red:g.blue).push(p.id);spawnTeams(g);
-      if(g.red.length===g.id&&g.blue.length===g.id){g.phase='playing';g.until=now()+180000;g.score=[0,0];resetBall(g);}
+      const redOpen=g.red.length<g.redSize,blueOpen=g.blue.length<g.blueSize;
+      if(!redOpen&&!blueOpen)return 409;
+      leave(p);
+      const team=!redOpen?g.blue:!blueOpen?g.red:g.red.length/g.redSize<=g.blue.length/g.blueSize?g.red:g.blue;
+      team.push(p.id);spawnTeams(g);
+      if(g.red.length===g.redSize&&g.blue.length===g.blueSize){g.phase='playing';g.until=now()+180000;g.score=[0,0];resetBall(g);}
       broadcast();changed();return 204;
     }
     const g=gameOf(p);

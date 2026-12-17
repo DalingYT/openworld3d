@@ -9,6 +9,7 @@ import { dirname, resolve } from 'node:path';
 import phrases from '../shared/phrases.json' with { type: 'json' };
 import { carSpaceFree, moveCar, coastParkedCars, releaseCar } from './car-physics.mjs';
 import hats from '../shared/hats.json' with { type: 'json' };
+import activityCatalog from '../shared/activities.json' with { type: 'json' };
 
 import colors from '../shared/colors.json' with { type: 'json' };
 const codeFormat = /^[0-9]{8}$/;
@@ -385,7 +386,7 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
     };
   }
 
-  const move = withPlayer((player, { x, y, z, yaw, phrase, text, ride, drivingCar, carImpact, hat, color, pitch, roll, social, vehicleType, boatSpawn, speedMode, targetId, activity }, response) => {
+  const move = withPlayer((player, { x, y, z, yaw, phrase, text, ride, drivingCar, carImpact, hat, color, pitch, roll, social, vehicleType, boatSpawn, speedMode, targetId, activity, sitting }, response) => {
     if (activity !== undefined)return activities.action(player,activity,response);
     if(ride && !['exit','eject'].includes(ride) && (player.sleepUntil>Date.now()||player.needs.energy<15||activities.football.gameOf(player)))return response.writeHead(409).end();
     if (social !== undefined) return features.action(player, social, response);
@@ -451,6 +452,9 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
       response.writeHead(400).end();
       return;
     }
+    if (sitting !== undefined && typeof sitting !== 'boolean') return response.writeHead(400).end();
+    if (sitting === true && (player.car || activities.football.gameOf(player) || !activityCatalog.benches.some(bench => Math.hypot(x - bench.x, z - bench.z) <= 3.4))) return response.writeHead(409).end();
+    if (player.state?.sitting && sitting !== false) { x = player.state.x; y = player.state.y; z = player.state.z; }
     if ([8,30].includes(speedMode) && !player.admin) return response.writeHead(403).end();
     if (player.car !== (drivingCar ?? null)) return response.writeHead(409).end();
     if (player.car && carImpact !== cars.get(player.car).impact) return response.writeHead(409).end();
@@ -484,8 +488,9 @@ export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId 
     const match=activities.football.gameOf(player);
     if(match){x=Math.max(match.x-14,Math.min(match.x+14,x));z=Math.max(match.z-23.5,Math.min(match.z+23.5,z));}
     const previous = player.state;
-    if (!previous || x !== previous.x || y !== previous.y || z !== previous.z || yaw !== previous.yaw) {
-      player.state = { x, y, z, yaw };
+    const nextSitting = sitting ?? Boolean(previous?.sitting);
+    if (!previous || x !== previous.x || y !== previous.y || z !== previous.z || yaw !== previous.yaw || nextSitting !== Boolean(previous.sitting)) {
+      player.state = { x, y, z, yaw, sitting: nextSitting };
       dirty = true;
     }
     response.writeHead(204).end();

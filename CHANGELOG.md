@@ -26,6 +26,10 @@ Novedades de OpenWorld3D para jugadores, de la más reciente a la más antigua.
 - Nuevo diseño de teléfono con marco, reloj, pantalla de inicio e iconos de aplicaciones.
 - Botones para volver a Inicio y cerrar el teléfono.
 - **Salir del fútbol** directamente en los controles del juego, durante la espera y el partido.
+- Arenas para todos los tamaños desde 1v1 hasta 5v5, incluidas combinaciones con equipos desiguales.
+- Chat libre y velocidades extremas restauradas para la cuenta propietaria al iniciar sesión.
+- Reacciones del chat con las expresiones PNG del paquete de emoticonos.
+- Botón **Sentarse** al acercarse a los bancos de la ciudad; moverse permite levantarse.
 - Botón **Patear** más grande y destacado en dispositivos móviles.
 
 ### Interfaz y controles

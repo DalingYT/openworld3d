@@ -26,6 +26,7 @@ type PlayerState = {
   car?: string | null;
   outfit?: string;
   hat?: string | null;
+  sitting?: boolean;
 };
 
 export function createLan(
@@ -63,6 +64,7 @@ export function createLan(
     name: string;
     target: THREE.Vector3;
     yaw: number;
+    sitting: boolean;
   }>();
 
   const roster = document.createElement('details');
@@ -101,6 +103,7 @@ export function createLan(
   });
   let flying = false;
   let isAdmin = false;
+  let sitting = false;
   let noclip = false;
   let groundCar = false;
   let waterproof = false;
@@ -174,7 +177,7 @@ export function createLan(
         const label = makeNameTag(state.name);
         avatar.add(label);
         scene.add(avatar);
-        other = { avatar, label, name: state.name, target: new THREE.Vector3(), yaw: state.yaw };
+        other = { avatar, label, name: state.name, target: new THREE.Vector3(), yaw: state.yaw, sitting: Boolean(state.sitting) };
         others.set(state.id, other);
       }
       if (other.name !== state.name) {
@@ -190,6 +193,7 @@ export function createLan(
       }
       other.target.set(state.x, state.y, state.z);
       other.yaw = state.yaw;
+      other.sitting = Boolean(state.sitting);
       equipHat(other.avatar, state.hat);
       outfit(other.avatar,state.outfit??'none');
       other.label.position.y = state.hat ? 3.02 : 2.45;
@@ -263,7 +267,7 @@ export function createLan(
 
     connection.addEventListener('ready', event => {
       const ready = JSON.parse(event.data) as {
-        id: string; accountId: string; owner?: boolean; token: string; x: number; z: number; color: number;
+        id: string; accountId: string; owner?: boolean; freeChat?: boolean; token: string; x: number; z: number; color: number;
         sessionFeatures?: boolean; worldTime?: number; moderation?: boolean; spawnCars?: boolean;
       };
       token = ready.token;
@@ -274,12 +278,14 @@ export function createLan(
       phone.setConnected(ready.id);emotes.clear();
       vehicleRoster.setSelf(ready.id,name);
       flying = false;
-      isAdmin = false; noclip = false; groundCar = false; waterproof = false;
+      isAdmin = ready.owner === true; noclip = false; groundCar = false; waterproof = false;
+      sitting = false;
       life.setConnected(ready.id, ready.sessionFeatures === true);
       carsAvailable = ready.spawnCars === true;
       cars.setDriver(ready.id);
       if (ready.worldTime !== undefined) clockStart = performance.now() - ready.worldTime;
       chat.setConnected(ready.worldTime !== undefined);
+      chat.setFreeChat(ready.freeChat === true);
       shop.initializeColor(ready.color);
       lastSent = '';
       nextSend = 0;
@@ -309,6 +315,7 @@ export function createLan(
       announcements.clear();
       flying = false;
       isAdmin = false; noclip = false; groundCar = false; waterproof = false;
+      sitting = false;
       life.setConnected('', false);
       shop.setConnected(false);
       carsAvailable = false;
@@ -361,6 +368,7 @@ export function createLan(
       announcements.clear();
       flying = false;
       isAdmin = false; noclip = false; groundCar = false; waterproof = false;
+      sitting = false;
       life.setConnected('', false);
       shop.setConnected(false);
       carsAvailable = false;
@@ -413,6 +421,8 @@ export function createLan(
     get groundCar() { return groundCar; },
     get noclip() { return noclip; },
     get admin() { return isAdmin; },
+    get sitting() { return sitting; },
+    setSitting(value: boolean) { if (token) sitting = value; },
     get flying() { return flying; },
     get entering() { return dialog.open; },
     get canRun(){return phone.canRun;},
@@ -438,7 +448,10 @@ export function createLan(
       chat.update(delta);phone.update(time,delta);
       outfit(player,phone.outfit);outfit(seatedSelf,phone.outfit);
       for(const [id,emote]of emotes)if(emote.until<time)emotes.delete(id);
-      if(!cars.riding)poseEmote(player,emotes.get(playerId)?.id??null,time);
+      if(!cars.riding) {
+        if (sitting) { player.scale.set(1,.58,1); player.rotation.z = 0; }
+        else poseEmote(player,emotes.get(playerId)?.id??null,time);
+      }
       const mix = 1 - Math.exp(-delta * 16);
       seatedSelf.visible = thirdPerson && cars.seatAvatar(playerId,seatedSelf);
       if(seatedSelf.visible) {
@@ -449,11 +462,11 @@ export function createLan(
         if(cars.seatAvatar(id,avatar)) {
           avatar.visible=true;label.visible=avatar.position.distanceToSquared(player.position)<=55**2;continue;
         }
-        avatar.scale.set(1,1,1);avatar.rotation.x=avatar.rotation.z=0;
+        avatar.scale.set(1,other.sitting?.58:1,1);avatar.rotation.x=avatar.rotation.z=0;
         avatar.position.lerp(target, mix);
         const difference = yaw - avatar.rotation.y;
         avatar.rotation.y += Math.atan2(Math.sin(difference), Math.cos(difference)) * mix;
-        poseEmote(avatar,emotes.get(id)?.id??null,time);
+        if(!other.sitting)poseEmote(avatar,emotes.get(id)?.id??null,time);
         label.visible = avatar.position.distanceToSquared(player.position) <= 55 ** 2;
       }
 
@@ -461,7 +474,7 @@ export function createLan(
       nextSend = time + 80;
       const { x, y, z } = player.position;
       const body = JSON.stringify({
-        token, x, y, z, yaw: player.rotation.y, drivingCar: cars.drivingId,
+        token, x, y, z, yaw: player.rotation.y, sitting, drivingCar: cars.drivingId,
         ...cars.attitude, carImpact: cars.impactRevision, speedMode: cars.speedMode, hat: shop.selected, color: shop.color
       });
       if (body === lastSent) return;

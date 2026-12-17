@@ -9,7 +9,7 @@ import { createGamepad } from './gamepad';
 import { setupAudio, updateAudio, sfx } from './audio';
 import * as THREE from 'three';
 import { World, setTerrainLight, waterSpeed, zoneName } from './world';
-import { addCity, hitsBuilding } from './city';
+import { addCity, hitsBuilding, isNearBench } from './city';
 import { createArcade } from './arcade';
 import { createCars } from './cars';
 import { createLan } from './lan';
@@ -135,6 +135,7 @@ const drivingHud = createDrivingHud();
 let jumpQueued = false;
 const acceptJump = createJumpInput();
 function requestJump(source: 'keyboard' | 'gamepad' | 'touch') {
+  if (lan.sitting) lan.setSitting(false);
   if (acceptJump(source)) jumpQueued = true;
 }
 const keys = new Set<string>();
@@ -152,6 +153,8 @@ const safeWalkPosition = player.position.clone();
 let wasNoclip = false;
 const blockedAt = (x:number,z:number,radius:number) => lan.noclip ? false : (lan.flying && player.position.y > world.groundHeight(x,z)+18) ? false : hitsBuilding(x,z,radius) || hitsHouse(x,z,radius,false,player.position.x,player.position.z);
 const cameraButton = document.querySelector<HTMLButtonElement>('#touch-camera')!;
+const sitButton = document.querySelector<HTMLButtonElement>('#touch-sit')!;
+sitButton.addEventListener('click', () => lan.setSitting(!lan.sitting));
 const carAction = document.querySelector<HTMLButtonElement>('#car-action')!;
 const carActionText = carAction.querySelector('b')!;
 const spawnCar = document.querySelector<HTMLButtonElement>('#car-spawn')!;
@@ -242,6 +245,10 @@ window.addEventListener('keydown', (event) => {
   if (lan.entering || (lan.settingsOpen || arcade.open || gamepad.open)) return;
   if (event.target instanceof HTMLSelectElement) return;
   if (event.code === 'KeyE' && !event.repeat) {
+    if (lan.sitting || isNearBench(player.position.x, player.position.z)) {
+      lan.setSitting(!lan.sitting);
+      return;
+    }
     void toggleRide();
     return;
   }
@@ -347,6 +354,7 @@ function animate(time: number) {
   const sinYaw = Math.sin(yaw);
   const cosYaw = Math.cos(yaw);
   direction.set(cosYaw * moveX - sinYaw * moveZ, 0, -sinYaw * moveX - cosYaw * moveZ);
+  if (lan.sitting && direction.lengthSq() > 0.02) lan.setSitting(false);
   if (!(lan.settingsOpen || arcade.open || gamepad.open) && !lan.entering && jumpQueued && cars.driving && !lan.flying) cars.jump();
   flyControls.hidden = !lan.flying || lan.entering;
   if (lan.flying && jumpQueued) flyPulse = 0.25;
@@ -368,6 +376,8 @@ function animate(time: number) {
   const actionText = driving ? 'Bajar del carro' : 'Subir al carro';
   if (carActionText.textContent !== actionText) carActionText.textContent = actionText;
   const { position } = player;
+  sitButton.hidden = lan.entering || cars.riding || (!lan.sitting && !isNearBench(position.x, position.z));
+  sitButton.textContent = lan.sitting ? 'Levantarse' : 'Sentarse';
   if (!driving && direction.lengthSq() > 0) {
     direction.clampLength(0, 1);
     const running = lan.canRun && (touch.running || gamepad.input.running || keys.has('ShiftLeft') || keys.has('ShiftRight'));
