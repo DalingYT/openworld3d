@@ -458,15 +458,15 @@ export function createLan(
         (seatedSelf.getObjectByName('body') as THREE.Mesh).material=(player.getObjectByName('body') as THREE.Mesh).material;
         equipHat(seatedSelf,shop.selected);
       }
-      for (const [id,{ avatar, target, label, yaw }] of others) {
+      for (const [id,{ avatar, target, label, yaw, sitting: otherSitting }] of others) {
         if(cars.seatAvatar(id,avatar)) {
           avatar.visible=true;label.visible=avatar.position.distanceToSquared(player.position)<=55**2;continue;
         }
-        avatar.scale.set(1,other.sitting?.58:1,1);avatar.rotation.x=avatar.rotation.z=0;
+        avatar.scale.set(1,otherSitting ? 0.58 : 1,1);avatar.rotation.x=avatar.rotation.z=0;
         avatar.position.lerp(target, mix);
         const difference = yaw - avatar.rotation.y;
         avatar.rotation.y += Math.atan2(Math.sin(difference), Math.cos(difference)) * mix;
-        if(!other.sitting)poseEmote(avatar,emotes.get(id)?.id??null,time);
+        if(!otherSitting)poseEmote(avatar,emotes.get(id)?.id??null,time);
         label.visible = avatar.position.distanceToSquared(player.position) <= 55 ** 2;
       }
 

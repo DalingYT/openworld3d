@@ -1,6 +1,7 @@
 import { textured } from './textures';
 import * as THREE from 'three';
 import buildings from '../shared/city-buildings.json';
+import activities from '../shared/activities.json';
 
 export const CITY_HEIGHT = 5.5;
 export const CITY_LIMITS = { minX: -52, maxX: 52, minZ: -156, maxZ: -42 };
