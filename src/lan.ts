@@ -2,6 +2,7 @@ import { createChangelog } from './changelog';
 import { createPhone } from './phone';
 import { outfit, poseEmote, sittingPose } from './customization';
 import { setFaceExpression } from './expressions';
+import { notificar } from './ui/notificaciones';
 import { createVehicleRoster } from './vehicle-roster';
 import { createAnnouncements } from './announcements';
 import { createLife } from './life';
@@ -343,7 +344,10 @@ export function createLan(
     connection.addEventListener('football',event=>{if(token)phone.receiveFootball(JSON.parse(event.data));});
     connection.addEventListener('emote',event=>{if(token){const data=JSON.parse(event.data);emotes.set(data.id,{id:data.emote,until:performance.now()+data.duration});}});
     connection.addEventListener('announcement', event => {
-      if (token) { const data = JSON.parse(event.data); announcements.show(data.name, data.text); }
+      if (token) {
+        const data = JSON.parse(event.data);
+        notificar({ titulo: `Anuncio de ${data.name}`, mensaje: data.text, app: 'OpenWorld3D', tipo: 'aviso', duracion: 'larga' });
+      }
     });
     connection.addEventListener('permissions', event => {
       if (!token) return;
@@ -363,7 +367,7 @@ export function createLan(
       const { id, name, phrase, text } = JSON.parse(event.data) as { id: string; name: string; phrase?: string; text?: string };
       const avatar = id === playerId ? player : others.get(id)?.avatar;
       if (avatar && phrase) setFaceExpression(avatar, phrase);
-      chat.receive(name, phrase, avatar?.position, text);
+      chat.receive(name, phrase, avatar?.position, text, id !== playerId);
     });
     connection.addEventListener('error', () => {
       token = null;

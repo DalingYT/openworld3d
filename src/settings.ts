@@ -1,4 +1,5 @@
 import './settings.css';
+import { crearPanel } from './ui/panel';
 
 type Player = { id: string; name: string; freeChat?: boolean };
 type AdminRequest = {action:'tp'|'bring';targetId:string} | {action:'announce';text:string} | {action:'reset_password';accountId:string;newPassword:string} | {action:'noclip'|'clip'|'groundcar'|'freecar'|'waterproof'|'waternormal'|'reloadall';targetId?:string} | { action: 'kick' | 'rename' | 'chat_allow' | 'chat_block' | 'fly' | 'unfly'; targetId: string; name?: string };
@@ -6,39 +7,46 @@ type AdminRequest = {action:'tp'|'bring';targetId:string} | {action:'announce';t
 export function createSettings(sendRequest: (data: AdminRequest) => Promise<number>) {
   const trigger = document.querySelector<HTMLButtonElement>('#game-settings')!;
   const adminTrigger = document.querySelector<HTMLButtonElement>('#game-admin')!;
-  const dialog = document.querySelector<HTMLDialogElement>('#settings-panel')!;
+  const settingsUi = crearPanel('Configuración');
+  const settingsDialog = document.querySelector<HTMLDialogElement>('.ui-panel')!;
+  const optionsAnchor = document.createElement('span'); optionsAnchor.id = 'settings-options-anchor'; optionsAnchor.hidden = true;
+  settingsDialog.append(optionsAnchor);
+  let settingsOpen = false;
+  settingsDialog.addEventListener('close', () => { settingsOpen = false; });
   const adminPanel = document.querySelector<HTMLDialogElement>('#admin-panel')!;
-  const sizes = document.createElement('fieldset');
-  const sizesTitle = document.createElement('legend'); sizesTitle.textContent = 'Tamaño de controles'; sizes.append(sizesTitle);
+  const display = settingsUi.seccion('Pantalla');
+  display.casilla('Mostrar coordenadas', true, visible => document.body.classList.toggle('hide-coordinates', !visible));
+  const sizes = settingsUi.seccion('Tamaño de controles');
   const defaults = { ui: matchMedia('(any-pointer: coarse)').matches ? 75 : 100, joystick: 140, chat: 100 };
   let saved: Record<string, unknown> = {};
   try { const value = JSON.parse(localStorage.getItem('openworld3d.ui') ?? '{}'); if (value && typeof value === 'object') saved = value; } catch {}
-  const sliders: HTMLInputElement[] = [];
+  const values: Record<keyof typeof defaults, number> = { ...defaults };
   function persist() {
-    try { localStorage.setItem('openworld3d.ui', JSON.stringify(Object.fromEntries(sliders.map(slider => [slider.name, Number(slider.value)])))); } catch {}
+    try { localStorage.setItem('openworld3d.ui', JSON.stringify(values)); } catch {}
   }
   for (const [key, min, max, title] of [['ui', 25, 150, 'Escala de interfaz'], ['joystick', 90, 190, 'Joystick'], ['chat', 85, 150, 'Chat']] as const) {
-    const label = document.createElement('label'), caption = document.createElement('span'), slider = document.createElement('input');
-    slider.type = 'range'; slider.name = key; slider.min = String(min); slider.max = String(max); slider.step = '5';
-    const value = saved[key];
-    slider.value = String(typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : defaults[key]);
-    const apply = () => {
-      const value = Number(slider.value);
-      caption.textContent = key === 'ui' ? `${title}: ×${(value / 100).toFixed(2)}` : `${title}: ${value}${key === 'joystick' ? ' px' : '%'}`;
-      slider.setAttribute('aria-label', title);
-      if (key === 'ui') { document.documentElement.style.setProperty('--ui-scale', String(value / 100)); return; }
-      document.documentElement.style.setProperty(key === 'joystick' ? '--joystick-size' : '--chat-scale', key === 'joystick' ? value + 'px' : String(value / 100));
+    const stored = saved[key];
+    const value = typeof stored === 'number' && Number.isFinite(stored) ? Math.min(max, Math.max(min, stored)) : defaults[key];
+    values[key] = value;
+    const apply = (next: number) => {
+      if (key === 'ui') document.documentElement.style.setProperty('--ui-scale', String(next / 100));
+      else if (key === 'joystick') document.documentElement.style.setProperty('--joystick-size', next + 'px');
+      else document.documentElement.style.setProperty('--chat-scale', String(next / 100));
     };
-    slider.addEventListener('input', () => { apply(); persist(); });
-    label.append(caption, slider); sizes.append(label); sliders.push(slider); apply();
+    apply(value);
+    sizes.deslizador({
+      texto: title, min, max, paso: 5, valor: value,
+      formato: next => key === 'ui' ? `×${(next / 100).toFixed(2)}` : `${next}${key === 'joystick' ? ' px' : '%'}`,
+      alCambiar: next => { values[key] = next; apply(next); persist(); }
+    });
   }
-  const resetSizes = document.createElement('button'); resetSizes.type = 'button'; resetSizes.textContent = 'Restablecer tamaños';
-  resetSizes.addEventListener('click', () => {
-    for (const slider of sliders) { slider.value = String(defaults[slider.name as keyof typeof defaults]); slider.dispatchEvent(new Event('input')); }
+  settingsUi.seccion('Preferencias').boton('Restablecer tamaños', () => {
+    const sliders = settingsDialog.querySelectorAll<HTMLInputElement>('input[type="range"]');
+    [...sliders].forEach((slider, index) => {
+      slider.value = String(defaults[['ui', 'joystick', 'chat'][index] as keyof typeof defaults]);
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
   });
-  const sizeHint = document.createElement('p'); sizeHint.textContent = 'Escala general de ×0.25 a ×1.50. Se guarda en este dispositivo. Joystick y chat también tienen su propio ajuste.';
-  sizes.append(sizeHint, resetSizes); dialog.querySelector('#settings-coordinates')!.after(sizes);
-  const coordinates = dialog.querySelector<HTMLInputElement>('#settings-coordinates')!;
   const moderation = adminPanel.querySelector<HTMLFormElement>('#admin-moderation')!;
   const commands = adminPanel.querySelector<HTMLFormElement>('#admin-commands')!;
   const command = commands.querySelector<HTMLInputElement>('input')!;
@@ -211,16 +219,12 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
     if (await (rename ? moderate('rename', rename[1]) : moderate('kick'))) command.value = '';
   });
 
-  trigger.addEventListener('click', () => dialog.showModal());
+  trigger.addEventListener('click', () => { settingsUi.abrir(); settingsOpen = true; });
   adminTrigger.addEventListener('click', () => adminPanel.showModal());
-  dialog.querySelector('#settings-close')!.addEventListener('click', () => dialog.close());
   adminPanel.querySelector('#admin-close')!.addEventListener('click', () => adminPanel.close());
-  coordinates.addEventListener('change', () => {
-    document.body.classList.toggle('hide-coordinates', !coordinates.checked);
-  });
 
   return {
-    get open() { return dialog.open || adminPanel.open; },
+    get open() { return settingsOpen || adminPanel.open; },
     setPlayers(value: Player[]) {
       players = value;
       updatePlayers();
@@ -231,7 +235,7 @@ export function createSettings(sendRequest: (data: AdminRequest) => Promise<numb
       trigger.hidden = !connected;
       adminTrigger.hidden = !isOwner;
       ownerReset.hidden = !isOwner;
-      dialog.close();
+      settingsUi.cerrar();
       adminPanel.close();
       moderation.reset();
       commands.reset();

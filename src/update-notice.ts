@@ -1,4 +1,4 @@
-import './update-notice.css';
+import { avisarActualizacion } from './ui/aviso-actualizacion';
 
 export function setupUpdateNotice() {
   const system = document.createElement('p');
@@ -21,12 +21,7 @@ export function setupUpdateNotice() {
       system.textContent = 'Sistema (Versión desactualizada)';
       system.style.color = '#ffcb32';
       shown = true;
-      const notice = document.createElement('aside'); notice.id='update-notice'; notice.setAttribute('role','status');
-      const message=document.createElement('p');message.textContent='Hay una actualización. Recarga para instalarla; la partida se reiniciará.';
-      const reload=document.createElement('button');reload.textContent='Actualizar';reload.onclick=()=>location.reload();
-      const later=document.createElement('button');later.textContent='Después';later.onclick=()=>notice.remove();
-      const actions=document.createElement('div');actions.className='update-notice-actions';actions.append(reload,later);
-      notice.append(message,actions);document.body.append(notice);
+      avisarActualizacion();
     } catch {} finally { checking=false; }
   }
   void check();window.setInterval(()=>void check(),60000);

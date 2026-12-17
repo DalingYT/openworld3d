@@ -2,6 +2,7 @@ import { sfx } from './audio';
 import * as THREE from 'three';
 import phrases from '../shared/phrases.json';
 import { faceExpressions, isFaceExpression } from './expressions';
+import { notificar } from './ui/notificaciones';
 import './chat.css';
 
 export function createChat(scene: THREE.Scene, send: (message: { phrase: string } | { text: string }) => Promise<boolean>) {
@@ -95,6 +96,7 @@ export function createChat(scene: THREE.Scene, send: (message: { phrase: string 
 
   return {
     get typing() { return document.activeElement === entry; },
+    get open() { return panel.open; },
     setFreeChat(value: boolean) {
       freeChat = value; composer.hidden = !value;
       if (!value) { entry.value = ''; entry.blur(); }
@@ -111,10 +113,14 @@ export function createChat(scene: THREE.Scene, send: (message: { phrase: string 
         toggle.textContent = 'Chat';
       }
     },
-    receive(name: string, phrase = '', position?: THREE.Vector3, text?: string) {
+    receive(name: string, phrase = '', position?: THREE.Vector3, text?: string, notify = false) {
       if (isFaceExpression(phrase)) return;
       if (text === undefined && !Object.hasOwn(phrases, phrase)) return;
       const content = text ?? phrases[phrase as keyof typeof phrases];
+      if (notify && !panel.open) notificar({
+        titulo: `Mensaje de ${name}`, mensaje: content, app: 'OpenWorld3D', tipo: 'info', duracion: 'corta',
+        onClick: () => { panel.open = true; }
+      });
       const line = document.createElement('li');
       const speaker = document.createElement('strong');
       speaker.textContent = name + ' ';

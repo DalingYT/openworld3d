@@ -60,7 +60,7 @@ export function createGamepad(actions: { jump: () => void; camera: () => void; r
   const configure = document.createElement('button'); configure.type = 'button'; configure.textContent = 'Configurar mando';
   configure.addEventListener('click', () => {
     pending = pads()[0]?.index ?? -1;
-    (document.querySelector('#settings-panel') as HTMLDialogElement).close();
+    (document.querySelector('.ui-panel') as HTMLDialogElement).close();
     suggest(pads().find(p => p.index === pending));
     dialog.showModal();
   });

@@ -18,8 +18,6 @@ import { createLan } from './lan';
 import { setupTouch } from './touch';
 import './touch.css';
 
-setupAudio();
-setupTextures();
 const scene = new THREE.Scene();
 const sky = new THREE.Color(0xa7cde3);
 const daySky = sky.clone();
@@ -107,6 +105,8 @@ spawn(0, -35);
 const lan = createLan(scene, player, makeAvatar, spawn, color => {
   player.traverse(object=>{if(object instanceof THREE.Mesh&&object.name==='body')object.material=avatarMaterial(color);});
 }, cars, world);
+setupAudio();
+setupTextures();
 
 const MOVE_SPEED = 5;
 const RUN_MULTIPLIER = 1.7;
