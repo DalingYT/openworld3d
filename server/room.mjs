@@ -15,7 +15,7 @@ const codeFormat = /^[0-9]{8}$/;
 const ADMIN_WINDOW = 60_000;
 const scrypt = promisify(scryptCallback);
 
-export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId = process.env.OWNER_ACCOUNT_ID || 'OW-DAD289E6B2AF', accountStore = process.env.ACCOUNT_STORE_PATH || 'server/data/accounts.json' } = {}) {
+export function createRoom({ adminCode = process.env.ADMIN_CODE, ownerAccountId = process.env.OWNER_ACCOUNT_ID || 'OW-B8A8EF54B3F7', accountStore = process.env.ACCOUNT_STORE_PATH || 'server/data/accounts.json' } = {}) {
   const players = new Map();
   const joinTickets = new Map();
   const chatModeration = createChatModeration();

@@ -8,5 +8,6 @@ create table if not exists public.openworld_accounts (
 );
 
 alter table public.openworld_accounts enable row level security;
+grant select, insert, update on public.openworld_accounts to service_role;
 
 -- The game server uses its server-side service role key; never expose that key in the browser.
