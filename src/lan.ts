@@ -1,6 +1,6 @@
 import { createChangelog } from './changelog';
 import { createPhone } from './phone';
-import { outfit, poseEmote } from './customization';
+import { outfit, poseEmote, sittingPose } from './customization';
 import { setFaceExpression } from './expressions';
 import { createVehicleRoster } from './vehicle-roster';
 import { createAnnouncements } from './announcements';
@@ -451,6 +451,7 @@ export function createLan(
       outfit(player,phone.outfit);outfit(seatedSelf,phone.outfit);
       for(const [id,emote]of emotes)if(emote.until<time)emotes.delete(id);
       if(!cars.riding) {
+        sittingPose(player,sitting);
         if(!sitting)poseEmote(player,emotes.get(playerId)?.id??null,time);
       }
       const mix = 1 - Math.exp(-delta * 16);
@@ -463,6 +464,7 @@ export function createLan(
         if(cars.seatAvatar(id,avatar)) {
           avatar.visible=true;label.visible=avatar.position.distanceToSquared(player.position)<=55**2;continue;
         }
+        sittingPose(avatar,otherSitting);
         avatar.rotation.x=avatar.rotation.z=0;
         avatar.position.lerp(target, mix);
         const difference = yaw - avatar.rotation.y;

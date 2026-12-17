@@ -7,6 +7,7 @@ import { hitsHouse } from './life';
 import { setupTextures } from './textures';
 import { createGamepad } from './gamepad';
 import { setFaceExpression } from './expressions';
+import { sittingPose } from './customization';
 import { setupAudio, updateAudio, sfx } from './audio';
 import * as THREE from 'three';
 import { World, setTerrainLight, waterSpeed, zoneName } from './world';
@@ -85,12 +86,12 @@ function avatarMaterial(color: number) {
 
 function makeAvatar(color = 0x3366ff) {
   const avatar = new THREE.Group();
+  const pose = new THREE.Group(); pose.name = 'avatar-pose'; pose.position.y = 1;
   const body = new THREE.Mesh(bodyGeometry, avatarMaterial(color));
   body.name = 'body';
-  body.position.y = 1;
   const expression = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  expression.name = 'face-expression'; expression.rotation.y = Math.PI; expression.position.set(0, 1.3, -0.512);
-  avatar.add(body, expression);
+  expression.name = 'face-expression'; expression.rotation.y = Math.PI; expression.position.set(0, 0.3, -0.512);
+  pose.add(body, expression); avatar.add(pose);
   setFaceExpression(avatar, 'faceSup');
   return avatar;
 }
@@ -153,10 +154,11 @@ function toggleBenchSitting() {
   }
   const bench = BENCHES.reduce((nearest, item) => Math.hypot(item.x-player.position.x,item.z-player.position.z) < Math.hypot(nearest.x-player.position.x,nearest.z-player.position.z) ? item : nearest);
   if (Math.hypot(bench.x-player.position.x,bench.z-player.position.z) > 3.4) return;
-  player.position.set(bench.x, world.groundHeight(bench.x,bench.z), bench.z);
-  player.rotation.y = 0;
+  player.position.set(bench.x, world.groundHeight(bench.x,bench.z) + 0.25, bench.z);
+  player.rotation.set(0, 0, 0);
   verticalVelocity = 0;
   grounded = true;
+  sittingPose(player, true);
   lan.setSitting(true);
 }
 sitButton.addEventListener('click', toggleBenchSitting);
@@ -418,7 +420,6 @@ function animate(time: number) {
   }
   // Follow gentle downhill slopes and let gravity take over on steeper drops.
   if (lan.sitting) {
-    position.y = floor;
     verticalVelocity = 0;
     grounded = true;
   } else if (!driving && !lan.flying && grounded && position.y - floor <= 9 * delta) {

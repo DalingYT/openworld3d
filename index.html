@@ -35,15 +35,23 @@
         position: fixed;
         top: max(12px, env(safe-area-inset-top));
         left: max(12px, env(safe-area-inset-left));
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-width: min(240px, 38vw);
+        max-height: 48vh;
+        overflow-y: auto;
+        scrollbar-width: thin;
         color: #fff;
         font: 13px system-ui, sans-serif;
         pointer-events: none;
       }
       #game-status p {
         margin: 0;
-        padding: 8px 12px;
-        border-radius: 6px;
-        background: #162739;
+        padding: 6px 9px;
+        border: 1px solid #ffffff17;
+        border-radius: 8px;
+        background: #14283beF;
       }
       #coordinates { width: max-content; font-variant-numeric: tabular-nums; }
       #lan-status:not([hidden]) { margin-top: 4px; }

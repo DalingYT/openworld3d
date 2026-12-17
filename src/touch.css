@@ -14,6 +14,11 @@
   #keyboard-controls { display: none; }
 }
 
+@media (max-width: 760px) {
+  #touch-controls { display: block; }
+  #keyboard-controls { display: none; }
+}
+
 .touch-input #touch-controls { display: block; }
 .touch-input #keyboard-controls { display: none; }
 
@@ -74,9 +79,35 @@
 }
 #touch-controls #touch-jump:active { background: #d7efff; }
 #touch-controls button[aria-pressed="true"] { background: #a8dbff; color: #0b1827; }
+#touch-controls #touch-sit:not([hidden]) {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  border-color: #8de0bb;
+  background: #245b4c;
+  color: white;
+}
 
 #game-status #zone-name { margin-top: 4px; width: fit-content; max-width: 40vw; }
 #player-list { margin-top: 4px; width: fit-content; max-width: 40vw; background: #162739ed; border-radius: 6px; pointer-events: auto; }
 #player-list summary { padding: 10px 12px; cursor: pointer; }
 #player-list ul { margin: 0; padding: 0 12px 10px 28px; max-height: 25vh; overflow-y: auto; overflow-wrap: anywhere; }
 #player-list li { padding: 3px 0; }
+
+@media (max-width: 760px) {
+  #game-tools {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    max-width: min(64vw, calc(100vw - 24px)) !important;
+  }
+  #game-tools::-webkit-scrollbar { display: none; }
+  #game-tools button { flex: 0 0 auto; min-height: 38px; white-space: nowrap; }
+  #game-status { max-width: min(190px, 36vw) !important; max-height: 36vh !important; }
+  #game-status p { padding: 5px 8px !important; font-size: 12px !important; }
+  #player-list { max-width: min(190px, 36vw); }
+  #touch-actions { gap: 6px; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+  #touch-controls button { min-width: 58px; min-height: 42px; padding: 6px 9px; font-size: 13px; }
+  #face-expressions { bottom: calc(min(var(--joystick-size, 140px), 42vw, 42dvh) + 24px + env(safe-area-inset-bottom)); max-width: min(260px, calc(100vw - 24px)); }
+}

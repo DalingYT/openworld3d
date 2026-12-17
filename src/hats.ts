@@ -45,7 +45,7 @@ export function equipHat(avatar: THREE.Group, id: unknown) {
   attachments.delete(avatar);
   if (!isHat(id)) return;
   const group = new THREE.Group();
-  group.position.y = 2;
+  group.position.y = 1;
   for (const [color, x, y, z, w, h, depth] of designs[id]) {
     let material = materials.get(color);
     if (!material) {
@@ -57,7 +57,7 @@ export function equipHat(avatar: THREE.Group, id: unknown) {
     piece.scale.set(w, h, depth);
     group.add(piece);
   }
-  avatar.add(group);
+  (avatar.getObjectByName('avatar-pose') ?? avatar).add(group);
   attachments.set(avatar, { id, mesh: group });
 }
 

@@ -3,16 +3,20 @@ const box=new THREE.BoxGeometry(1,1,1);
 const mats=new Map<number,THREE.MeshLambertMaterial>();
 const material=(color:number)=>{let m=mats.get(color);if(!m){m=new THREE.MeshLambertMaterial({color});mats.set(color,m);}return m;};
 const worn=new WeakMap<THREE.Group,string>();
+export function sittingPose(avatar:THREE.Group,value:boolean) {
+  const pose=avatar.getObjectByName('avatar-pose');
+  if(pose)pose.rotation.z=value?Math.PI/2:0;
+}
 export function outfit(avatar:THREE.Group,id='none') {
   if(worn.get(avatar)===id)return;worn.set(avatar,id);avatar.getObjectByName('outfit')?.removeFromParent();
   if(id==='none')return;
-  const group=new THREE.Group();group.name='outfit';
+  const group=new THREE.Group();group.name='outfit';group.position.y=-.5;
   const piece=(color:number,x:number,y:number,z:number,w:number,h:number,d:number)=>{const m=new THREE.Mesh(box,material(color));m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m);};
   const color=id==='shirt'?0xf28c38:id==='stripes'?0xf2e5bb:id==='suit'?0x252c3b:0x9b7cce;
   piece(color,0,.5,0,1.025,.95,1.025);
   if(id==='stripes'||id==='pajamas')for(const y of [.2,.45,.7])piece(id==='stripes'?0x2b6a98:0xe1c7f3,0,y,-.519,1.03,.12,.02);
   if(id==='suit'){piece(0xf5f4df,0,.7,-.52,.25,.6,.02);piece(0xd44a60,0,.7,-.54,.08,.5,.02);}
-  avatar.add(group);
+  (avatar.getObjectByName('avatar-pose')??avatar).add(group);
 }
 const stickerMaterials=new Map<string,THREE.MeshBasicMaterial>();
 function stickerMaterial(id:string){let mat=stickerMaterials.get(id);if(mat)return mat;const image=document.createElement('canvas');image.width=image.height=128;const ctx=image.getContext('2d')!;ctx.clearRect(0,0,128,128);ctx.fillStyle=id==='star'?'#ffe260':id==='bolt'?'#6de9ff':'#ff7b38';ctx.font='bold 104px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(id==='star'?'★':id==='bolt'?'ϟ':'♨',64,68);const map=new THREE.CanvasTexture(image);map.colorSpace=THREE.SRGBColorSpace;mat=new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:THREE.DoubleSide});stickerMaterials.set(id,mat);return mat;}
