@@ -3,10 +3,22 @@ const box=new THREE.BoxGeometry(1,1,1);
 const mats=new Map<number,THREE.MeshLambertMaterial>();
 const material=(color:number)=>{let m=mats.get(color);if(!m){m=new THREE.MeshLambertMaterial({color});mats.set(color,m);}return m;};
 const worn=new WeakMap<THREE.Group,string>();
+const seated=new WeakMap<THREE.Group,boolean>();
+export function sittingPose(avatar:THREE.Group,value:boolean) {
+  if(seated.get(avatar)===value)return;seated.set(avatar,value);
+  const body=avatar.getObjectByName('body') as THREE.Mesh|undefined;
+  if(body){body.scale.y=value ? .58 : 1;body.position.y=value ? 1.33 : 1;}
+  const face=avatar.getObjectByName('face') as THREE.Mesh|undefined;
+  if(face)face.position.y=value ? 1.7 : 1.3;
+  for(const eye of avatar.children.filter(child=>child.name==='eye'))eye.position.y=value ? 1.78 : 1.4;
+  const legs=avatar.getObjectByName('sitting-legs');if(legs)legs.visible=value;
+  const clothes=avatar.getObjectByName('outfit');if(clothes){clothes.scale.y=value ? .58 : 1;clothes.position.y=value ? 1.04 : 0;}
+}
 export function outfit(avatar:THREE.Group,id='none') {
   if(worn.get(avatar)===id)return;worn.set(avatar,id);avatar.getObjectByName('outfit')?.removeFromParent();
   if(id==='none')return;
   const group=new THREE.Group();group.name='outfit';
+  if(seated.get(avatar)){group.scale.y=.58;group.position.y=1.04;}
   const piece=(color:number,x:number,y:number,z:number,w:number,h:number,d:number)=>{const m=new THREE.Mesh(box,material(color));m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m);};
   const color=id==='shirt'?0xf28c38:id==='stripes'?0xf2e5bb:id==='suit'?0x252c3b:0x9b7cce;
   piece(color,0,.5,0,1.025,.95,1.025);

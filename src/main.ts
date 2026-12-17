@@ -92,14 +92,20 @@ function makeAvatar(color = 0x3366ff) {
   body.name = 'body';
   body.position.y = 1;
   const face = new THREE.Mesh(faceGeometry, faceMaterial);
+  face.name = 'face';
   face.rotation.y = Math.PI;
   face.position.set(0, 1.3, -0.505);
   avatar.add(body, face);
   for (const x of [-0.15, 0.15]) {
     const eye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+    eye.name = 'eye';
     eye.position.set(x, 1.4, -0.52);
     avatar.add(eye);
   }
+  const legs=new THREE.Group();legs.name='sitting-legs';legs.visible=false;
+  const legGeometry=new THREE.BoxGeometry(.34,.28,.95);
+  for(const x of [-.28,.28]){const leg=new THREE.Mesh(legGeometry,avatarMaterial(color));leg.name='sitting-leg';leg.position.set(x,.78,-.45);legs.add(leg);}
+  avatar.add(legs);
   return avatar;
 }
 
@@ -112,8 +118,7 @@ function spawn(x: number, z: number) {
 }
 spawn(0, -35);
 const lan = createLan(scene, player, makeAvatar, spawn, color => {
-  const body = player.getObjectByName('body') as THREE.Mesh;
-  body.material = avatarMaterial(color);
+  player.traverse(object=>{if(object instanceof THREE.Mesh&&(object.name==='body'||object.name==='sitting-leg'))object.material=avatarMaterial(color);});
 }, cars, world);
 
 const MOVE_SPEED = 5;
@@ -154,7 +159,7 @@ let wasNoclip = false;
 const blockedAt = (x:number,z:number,radius:number) => lan.noclip ? false : (lan.flying && player.position.y > world.groundHeight(x,z)+18) ? false : hitsBuilding(x,z,radius) || hitsHouse(x,z,radius,false,player.position.x,player.position.z);
 const cameraButton = document.querySelector<HTMLButtonElement>('#touch-camera')!;
 const sitButton = document.querySelector<HTMLButtonElement>('#touch-sit')!;
-sitButton.addEventListener('click', () => lan.setSitting(!lan.sitting));
+sitButton.addEventListener('click', () => {if(!lan.sitting)player.rotation.y=0;lan.setSitting(!lan.sitting);});
 const carAction = document.querySelector<HTMLButtonElement>('#car-action')!;
 const carActionText = carAction.querySelector('b')!;
 const spawnCar = document.querySelector<HTMLButtonElement>('#car-spawn')!;
@@ -246,6 +251,7 @@ window.addEventListener('keydown', (event) => {
   if (event.target instanceof HTMLSelectElement) return;
   if (event.code === 'KeyE' && !event.repeat) {
     if (lan.sitting || isNearBench(player.position.x, player.position.z)) {
+      if(!lan.sitting)player.rotation.y=0;
       lan.setSitting(!lan.sitting);
       return;
     }

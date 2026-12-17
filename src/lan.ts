@@ -1,6 +1,6 @@
 import { createChangelog } from './changelog';
 import { createPhone } from './phone';
-import { outfit, poseEmote } from './customization';
+import { outfit, poseEmote, sittingPose } from './customization';
 import { createVehicleRoster } from './vehicle-roster';
 import { createAnnouncements } from './announcements';
 import { createLife } from './life';
@@ -189,7 +189,7 @@ export function createLan(
       const body = other.avatar.getObjectByName('body') as THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
       if (body.material.color.getHex() !== state.color) {
         const template = makeAvatar(state.color).getObjectByName('body') as THREE.Mesh;
-        body.material = template.material as THREE.MeshLambertMaterial;
+        other.avatar.traverse(object=>{if(object instanceof THREE.Mesh&&(object.name==='body'||object.name==='sitting-leg'))object.material=template.material as THREE.MeshLambertMaterial;});
       }
       other.target.set(state.x, state.y, state.z);
       other.yaw = state.yaw;
@@ -449,8 +449,8 @@ export function createLan(
       outfit(player,phone.outfit);outfit(seatedSelf,phone.outfit);
       for(const [id,emote]of emotes)if(emote.until<time)emotes.delete(id);
       if(!cars.riding) {
-        if (sitting) { player.scale.set(1,.58,1); player.rotation.z = 0; }
-        else poseEmote(player,emotes.get(playerId)?.id??null,time);
+        sittingPose(player,sitting);
+        if(!sitting)poseEmote(player,emotes.get(playerId)?.id??null,time);
       }
       const mix = 1 - Math.exp(-delta * 16);
       seatedSelf.visible = thirdPerson && cars.seatAvatar(playerId,seatedSelf);
@@ -462,7 +462,7 @@ export function createLan(
         if(cars.seatAvatar(id,avatar)) {
           avatar.visible=true;label.visible=avatar.position.distanceToSquared(player.position)<=55**2;continue;
         }
-        avatar.scale.set(1,otherSitting ? 0.58 : 1,1);avatar.rotation.x=avatar.rotation.z=0;
+        sittingPose(avatar,otherSitting);avatar.rotation.x=avatar.rotation.z=0;
         avatar.position.lerp(target, mix);
         const difference = yaw - avatar.rotation.y;
         avatar.rotation.y += Math.atan2(Math.sin(difference), Math.cos(difference)) * mix;
