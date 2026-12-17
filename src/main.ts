@@ -9,7 +9,7 @@ import { createGamepad } from './gamepad';
 import { setupAudio, updateAudio, sfx } from './audio';
 import * as THREE from 'three';
 import { World, setTerrainLight, waterSpeed, zoneName } from './world';
-import { addCity, hitsBuilding, isNearBench } from './city';
+import { addCity, BENCHES, hitsBuilding, isNearBench } from './city';
 import { createArcade } from './arcade';
 import { createCars } from './cars';
 import { createLan } from './lan';
@@ -102,10 +102,6 @@ function makeAvatar(color = 0x3366ff) {
     eye.position.set(x, 1.4, -0.52);
     avatar.add(eye);
   }
-  const legs=new THREE.Group();legs.name='sitting-legs';legs.visible=false;
-  const legGeometry=new THREE.BoxGeometry(.34,.28,.95);
-  for(const x of [-.28,.28]){const leg=new THREE.Mesh(legGeometry,avatarMaterial(color));leg.name='sitting-leg';leg.position.set(x,.78,-.45);legs.add(leg);}
-  avatar.add(legs);
   return avatar;
 }
 
@@ -118,7 +114,7 @@ function spawn(x: number, z: number) {
 }
 spawn(0, -35);
 const lan = createLan(scene, player, makeAvatar, spawn, color => {
-  player.traverse(object=>{if(object instanceof THREE.Mesh&&(object.name==='body'||object.name==='sitting-leg'))object.material=avatarMaterial(color);});
+  player.traverse(object=>{if(object instanceof THREE.Mesh&&object.name==='body')object.material=avatarMaterial(color);});
 }, cars, world);
 
 const MOVE_SPEED = 5;
@@ -159,7 +155,21 @@ let wasNoclip = false;
 const blockedAt = (x:number,z:number,radius:number) => lan.noclip ? false : (lan.flying && player.position.y > world.groundHeight(x,z)+18) ? false : hitsBuilding(x,z,radius) || hitsHouse(x,z,radius,false,player.position.x,player.position.z);
 const cameraButton = document.querySelector<HTMLButtonElement>('#touch-camera')!;
 const sitButton = document.querySelector<HTMLButtonElement>('#touch-sit')!;
-sitButton.addEventListener('click', () => {if(!lan.sitting)player.rotation.y=0;lan.setSitting(!lan.sitting);});
+function toggleBenchSitting() {
+  if (lan.sitting) {
+    player.position.y = world.groundHeight(player.position.x, player.position.z);
+    lan.setSitting(false);
+    return;
+  }
+  const bench = BENCHES.reduce((nearest, item) => Math.hypot(item.x-player.position.x,item.z-player.position.z) < Math.hypot(nearest.x-player.position.x,nearest.z-player.position.z) ? item : nearest);
+  if (Math.hypot(bench.x-player.position.x,bench.z-player.position.z) > 3.4) return;
+  player.position.set(bench.x, world.groundHeight(bench.x,bench.z), bench.z);
+  player.rotation.y = 0;
+  verticalVelocity = 0;
+  grounded = true;
+  lan.setSitting(true);
+}
+sitButton.addEventListener('click', toggleBenchSitting);
 const carAction = document.querySelector<HTMLButtonElement>('#car-action')!;
 const carActionText = carAction.querySelector('b')!;
 const spawnCar = document.querySelector<HTMLButtonElement>('#car-spawn')!;
@@ -251,8 +261,7 @@ window.addEventListener('keydown', (event) => {
   if (event.target instanceof HTMLSelectElement) return;
   if (event.code === 'KeyE' && !event.repeat) {
     if (lan.sitting || isNearBench(player.position.x, player.position.z)) {
-      if(!lan.sitting)player.rotation.y=0;
-      lan.setSitting(!lan.sitting);
+      toggleBenchSitting();
       return;
     }
     void toggleRide();
@@ -360,7 +369,7 @@ function animate(time: number) {
   const sinYaw = Math.sin(yaw);
   const cosYaw = Math.cos(yaw);
   direction.set(cosYaw * moveX - sinYaw * moveZ, 0, -sinYaw * moveX - cosYaw * moveZ);
-  if (lan.sitting && direction.lengthSq() > 0.02) lan.setSitting(false);
+  if (lan.sitting) direction.set(0, 0, 0);
   if (!(lan.settingsOpen || arcade.open || gamepad.open) && !lan.entering && jumpQueued && cars.driving && !lan.flying) cars.jump();
   flyControls.hidden = !lan.flying || lan.entering;
   if (lan.flying && jumpQueued) flyPulse = 0.25;
@@ -418,7 +427,11 @@ function animate(time: number) {
     verticalVelocity = 0; grounded = false;
   }
   // Follow gentle downhill slopes and let gravity take over on steeper drops.
-  if (!driving && !lan.flying && grounded && position.y - floor <= 9 * delta) {
+  if (lan.sitting) {
+    position.y = floor;
+    verticalVelocity = 0;
+    grounded = true;
+  } else if (!driving && !lan.flying && grounded && position.y - floor <= 9 * delta) {
     position.y = floor;
   } else if (!driving && !lan.flying) {
     verticalVelocity += GRAVITY * delta;
